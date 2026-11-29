@@ -2392,3 +2392,57 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `contracts/ai-service.openapi.json` (solo
   `paths`), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Observabilidad (2026-11-29)
+- Rama `feat/NFR-09-observability`, la tercera del plan del Sprint 6 (`07` l.140, la parte de NFR-09). Los cuatro
+  medidores de `03` NFR-09 con el registro por defecto de Spring Boot (`/actuator/metrics`) y el indicador de salud
+  de la IA. Sin Prometheus, sin Grafana, sin dependencias nuevas y sin stubs (X-01..X-17).
+  - `pipemend.records.processed{outcome=direct|auto_corrected|quarantined}` y `pipemend.quarantine{reason=...}`.
+  - `pipemend.ai.triage.latency{outcome=success|error|cache_hit}`. El tag `error` incluye `CIRCUIT_OPEN`, con
+    latencias de casi 0 ms, porque NFR-09 solo admite esos tres valores. Lo mismo vale para `TIMEOUT`,
+    `UNAVAILABLE`, `INVALID_RESPONSE` y `HTTP_ERROR`.
+  - `pipemend.batch.duration`.
+  - El componente `aiService` de `/actuator/health`.
+  - `03` NFR-09 recoge P8 en una frase: el indicador informa `UNKNOWN` y nunca `DOWN`.
+- Aprobación del owner (2026-11-29): "Apruebo la rama feat/NFR-09-observability: los cuatro medidores de NFR-09 con el
+  registro por defecto de Spring Boot (contadores de registros y cuarentena incrementados en afterCommit desde un
+  ItemWriteListener, latencia de IA en AiCallLogRepository.save, duración del lote en BatchStatusListener), el
+  AiServiceHealthIndicator que informa UNKNOWN y nunca DOWN, con timeouts de 1 s, el ejemplo de /actuator/health con
+  aiService, los tests de commit y rollback, del job real y de P8, la aserción nueva en OpenApiDocumentationTest, las
+  inyecciones I1 a I6, y los cambios 🟠 en docs/03 NFR-09 (una frase con P8) y docs/CHANGELOG.md, con las decisiones
+  D284 a D288." Con tres precisiones del owner:
+  - el timer registra el `latency_ms` de la fila, con test de la suma e inyección I7;
+  - la nota de `CIRCUIT_OPEN`, arriba;
+  - el indicador no muestra mensajes de excepción ni cuerpos.
+- Decisiones:
+  - D284: los contadores de registros y de cuarentena están en `RecordMetricsListener`, un `ItemWriteListener` del
+    paso de chunks. Su `afterWrite` todavía corre dentro de la transacción del chunk y registra una
+    `TransactionSynchronization` que solo incrementa en `afterCommit`: un chunk que hace rollback no cuenta nada.
+    `ProcessedRecordWriter` no cambia. | Reversible: sí | Aprobado por: owner.
+  - D285: el timer de latencia se registra en `AiCallLogRepository.save`, después de escribir la fila, con su
+    `latency_ms`: la latencia de la llamada, no lo que tarda el insert. Es el único punto por el que pasan todas las
+    llamadas lógicas, en su propia transacción, así que el timer cuenta lo mismo que `ai_call_log`. El constructor de
+    `HttpAiTriageClient`, que construyen 6 tests, no cambia. | Reversible: sí | Aprobado por: owner.
+  - D286: `pipemend.batch.duration` se registra en `BatchStatusListener.afterJob`, desde el `startTime` del job, para
+    todo job que termina (`COMPLETED` o `FAILED`) y sin tags. | Reversible: sí | Aprobado por: owner.
+  - D287: `AiServiceHealthIndicator` (`aiService`):
+    - hace `GET /health` a `ai-service` con 1 s de conexión y 1 s de lectura, por debajo de los 3 s de timeout del
+      healthcheck de compose;
+    - `ok` da `UP`; `degraded`, una respuesta de error, un estado desconocido o una IA inaccesible dan `UNKNOWN`;
+      nunca `DOWN`;
+    - en los detalles solo van `status` (`ok`, `degraded` o `unexpected answer`), `provider` o un `reason` fijo, sin
+      mensajes de excepción ni cuerpos;
+    - solo se consulta cuando alguien pide `/actuator/health`, así que no bloquea el arranque.
+    - el bean se llama `aiServiceHealthIndicator` y Boot le quita el sufijo, así que el componente se llama
+      `aiService`. Un nombre explícito `aiService` chocaba con el bean del contenedor de AC-20.3, que dejaba de
+      arrancar; se vio en la primera corrida completa y se corrigió sin tocar el test.
+
+    El ejemplo de OpenAPI de `/actuator/health` gana `aiService` y un segundo ejemplo de 200, con la IA caída y el
+    pipeline `UP`. | Reversible: sí | Aprobado por: owner.
+  - D288: las métricas viven en memoria, en el registro por defecto de Boot, y se reinician al reiniciar el servicio.
+    La fuente de verdad de las cifras sigue siendo FR-15 (AC-15.4). | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest` (de la rama de FR-18): una aserción más, que los ejemplos de 200 de
+    `/actuator/health` incluyan `aiService` en `UP` y en `UNKNOWN`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/03-requisitos-no-funcionales.md`
+  (NFR-09, una frase), 🟠 `docs/CHANGELOG.md`.

@@ -78,6 +78,12 @@ class OpenApiDocumentationTest {
         assertThat(examples(health.at("/responses/200")))
                 .allSatisfy(
                         example -> assertThat(example.get("status").asString()).isEqualTo("UP"));
+        // D287: the AI component, up, and down while the pipeline stays UP.
+        assertThat(examples(health.at("/responses/200")))
+                .extracting(
+                        example -> example.at("/components/aiService/status").asString(""))
+                .containsOnly("UP", "UNKNOWN")
+                .contains("UP", "UNKNOWN");
         assertThat(examples(health.at("/responses/503")))
                 .allSatisfy(
                         example -> assertThat(example.get("status").asString()).isEqualTo("DOWN"));

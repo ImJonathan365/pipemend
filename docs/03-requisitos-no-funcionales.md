@@ -113,7 +113,7 @@ Qué cuenta como falla para el circuit breaker: fallas de transporte, *read time
 
 ### NFR-09 — Observabilidad básica (Must)
 
-- **Pipeline**: Spring Boot Actuator con `/actuator/health` (incluye DB y un `HealthIndicator` del servicio de IA que no bloquea el arranque), `/actuator/info`, `/actuator/metrics`.
+- **Pipeline**: Spring Boot Actuator con `/actuator/health` (incluye DB y un `HealthIndicator` del servicio de IA que no bloquea el arranque), `/actuator/info`, `/actuator/metrics`. El indicador de IA informa `UNKNOWN` cuando la IA no responde o no está `ok`, y nunca `DOWN`: el pipeline sigue funcionando sin IA (`AI_UNAVAILABLE`), así que `/actuator/health` sigue en `UP` (200) y el healthcheck de compose no lo marca como no sano. <!-- owner, 2026-11-29 -->
 - Métricas Micrometer personalizadas:
   - `pipemend.records.processed{outcome=direct|auto_corrected|quarantined}` (counter)
   - `pipemend.quarantine{reason=...}` (counter)
