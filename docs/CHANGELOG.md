@@ -2342,3 +2342,53 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.3, solo
   viñetas nuevas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Documentación OpenAPI (2026-11-29)
+- Rama `feat/FR-18-openapi`, la segunda del plan del Sprint 6 (`07` l.140, la parte de FR-18; AC-18.1 a AC-18.4).
+  Descripciones, ejemplos de request y de response y errores documentados con ejemplo en todos los endpoints de los
+  dos servicios.
+  - `ai-service`:
+    - `/v1/triage` lleva un ejemplo de request, otro de 200 y uno por cada código de A.5, con los textos que escribe
+      `app/api/errors.py`;
+    - `/health` y `/v1/info` llevan su ejemplo de 200;
+    - los ejemplos usan el mock (`mock`, `mock-rules-v1`), nunca un modelo real.
+  - `pipeline-service`:
+    - `POST /ingestions` documenta 202, 400, 409, 413, 415 y 500, con ejemplos de `06` B.1;
+    - `GET /ingestions/{id}` y `GET /ingestions` documentan 200, 400 y 404, con ejemplos de B.2 y B.2 bis;
+    - `GET /metrics/summary` gana el ejemplo de 404 que le faltaba.
+  - `contracts/ai-service.openapi.json` se regenera. Solo cambia `paths`. Medido:
+    - `components` es idéntico antes y después;
+    - `paths` es igual quitando `description`, `summary`, `example` y `examples`.
+
+    No cambia ningún esquema.
+- Aprobación del owner (2026-11-29): "Apruebo la rama feat/FR-18-openapi: ejemplos y descripciones a nivel de path en
+  los dos servicios (triage, health e info en ai-service; ingestions en pipeline-service), los ejemplos de triage como
+  copias sincronizadas con contracts/fixtures, springdoc.show-actuator activado, los tests de documentación de cada
+  servicio, las inyecciones I1 a I5, y los cambios 🟠 en contracts/ai-service.openapi.json (solo paths: descripciones
+  y ejemplos; components sin cambios) y docs/CHANGELOG.md, con las decisiones D280 a D283." Con dos notas del owner:
+  - ningún nombre de modelo real en los ejemplos, con un test e inyección I6;
+  - `/actuator/health` documentado como el resto (AC-18.3).
+- Decisiones:
+  - D280: los ejemplos van solo en `paths`, nunca en los modelos, así que `components/schemas` no cambia y
+    `OpenApiShape`, que valida contra él en los tests del pipeline, sigue igual. Un test exige que `components` no
+    tenga `example` ni `examples`. | Reversible: sí | Aprobado por: owner.
+  - D281: los ejemplos de triage son copias de `contracts/fixtures/` (la imagen no incluye `contracts/`). Un test
+    exige que los ejemplos **servidos** sean iguales a las fixtures, `null` incluidos.
+
+    Hallazgo: FastAPI genera la spec con `exclude_none` y borraba los `null` de los ejemplos. El ejemplo de 200
+    perdía campos obligatorios como `suggestedHumanAction` y no validaba contra `TriageResponse`. `create_app`
+    envuelve `app.openapi` para devolver los dos ejemplos de triage tal cual (`with_null_examples`); son los únicos
+    con `null`. El archivo exportado sigue siendo exactamente lo que sirve `/openapi.json`. | Reversible: sí
+    | Aprobado por: owner.
+  - D282: `springdoc.show-actuator: true`. `/actuator/health`, que está en la tabla de la Parte B, recibe en un
+    `OpenApiCustomizer` su descripción y ejemplos de 200 (`UP`) y 503 (`DOWN`). `/actuator/info` y
+    `/actuator/metrics` quedan con la documentación genérica de springdoc. La rama de NFR-09 actualizará el ejemplo
+    de health cuando añada el indicador de IA. | Reversible: sí | Aprobado por: owner.
+  - D283: un test de documentación por servicio (`test_openapi_docs.py` y `OpenApiDocumentationTest`). Exige
+    descripción, un ejemplo en cada respuesta declarada y, en el pipeline, que cada ejemplo sea un objeto JSON y que
+    ningún contenido quede como `*/*`. Obliga a las ramas siguientes (D269). | Reversible: sí | Aprobado por: owner.
+- `app/api/examples.py` lleva un `# ruff: noqa: E501` de archivo: los textos de las fixtures se copian literalmente
+  y no se pueden partir.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `contracts/ai-service.openapi.json` (solo
+  `paths`), 🟠 `docs/CHANGELOG.md`.

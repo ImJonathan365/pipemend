@@ -62,6 +62,10 @@ server:
     # while the client is still sending: many clients then never see the 413 (AC-01.4). This reads and discards it.
     max-swallow-size: -1
 
+# D282: /actuator/health is an endpoint of docs/06 part B, so Swagger shows it too (AC-18.3).
+springdoc:
+  show-actuator: true
+
 management:
   endpoints:
     web:
