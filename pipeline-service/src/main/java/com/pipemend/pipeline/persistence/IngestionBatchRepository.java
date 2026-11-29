@@ -210,9 +210,9 @@ public class IngestionBatchRepository {
                 CASE WHEN b.status = 'COMPLETED' THEN b.quarantined_count ELSE (SELECT count(*)
                     FROM quarantine_record q WHERE q.batch_id = b.id) END AS quarantined,
                 CASE WHEN b.status = 'COMPLETED' THEN b.ai_calls_count ELSE (SELECT count(*) FROM ai_call_log a
-                    WHERE a.batch_id = b.id AND a.outcome <> 'CACHE_HIT') END AS ai_calls
+                    WHERE a.batch_id = b.id AND a.%s) END AS ai_calls
             FROM ingestion_batch b
-            """;
+            """.formatted(AiCallLogRepository.SPENDS_BUDGET);
 
     public Optional<BatchView> find(UUID batchId) {
         return jdbc.sql(BATCH_VIEW + "WHERE b.id = :id")

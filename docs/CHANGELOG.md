@@ -2290,3 +2290,55 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   de Ollama en §9 y §9 marcada como verificada; y el cambio de la sección Status del README.md."
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/04-arquitectura.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 6 — Endpoint de métricas (2026-11-24)
+- Rama `feat/FR-15-metrics-summary`, la primera del plan del Sprint 6 (`07` l.136; FR-15, AC-15.1 a AC-15.6). Nuevo
+  `GET /api/v1/metrics/summary?batchId=&from=&to=` con la forma de `06` B.3, documentado en OpenAPI con su ejemplo,
+  el 400 y el 404 (D269).
+  - `06` B.3 recoge como viñetas las reglas de P1 a P5 que decidió el owner en el plan del sprint:
+    - el alcance, con `COMPLETED` sin `batchId` y cualquier estado con él;
+    - `RECEIVED` contado en `running`;
+    - la latencia sin `CACHE_HIT` ni `CIRCUIT_OPEN`;
+    - las tasas a 0 con `read = 0`;
+    - las claves siempre presentes;
+    - el 404 y el 400.
+
+    No cambia la forma de la respuesta ni hay códigos de error nuevos.
+  - Sin migraciones: los índices de V2 bastan. La medida del test de rendimiento (abajo) lo confirma.
+- Aprobación del owner (2026-11-24): "Apruebo la rama feat/FR-15-metrics-summary: GET /api/v1/metrics/summary según
+  06 B.3 con el alcance de P1 a P5, registros desde COUNT(*) y read desde read_count, ai.calls con SPENDS_BUDGET, una
+  transacción REPEATABLE READ de solo lectura, el cambio de BATCH_VIEW a SPENDS_BUDGET, los tests de coherencia con
+  lotes FAILED y RUNNING, el job real y el rendimiento con 100k registros, las inyecciones I1 a I8, y los cambios 🟠 en
+  docs/06 B.3 (solo las reglas de P1 a P5 como viñetas) y docs/CHANGELOG.md, con las decisiones D272 a D279."
+- Decisiones:
+  - D272: `loadedDirect`, `autoCorrected` y `quarantined` salen de `COUNT(*)` sobre `sales_transaction` y
+    `quarantine_record`, y `read`, de `read_count`, la única fuente que tiene (AC-15.4). | Reversible: sí
+    | Aprobado por: owner.
+  - D273: cada respuesta se calcula en una transacción `REPEATABLE READ` de solo lectura, una sola instantánea. Así
+    las sumas de `06` B.3 cuadran dentro de una misma respuesta aunque un lote esté guardando chunks entre una
+    consulta y otra.
+
+    No tiene test de concurrencia: para provocar un commit entre dos consultas haría falta intercalar hilos con
+    esperas, y el test sería frágil y lento. Se apoya en la garantía documentada de PostgreSQL (todas las consultas
+    de una transacción `REPEATABLE READ` ven la misma instantánea) y en que el método es el único punto de entrada
+    del endpoint. | Reversible: sí | Aprobado por: owner.
+  - D274: los filtros se combinan con AND; `batchId` incluye cualquier estado; un `batchId` inexistente da
+    `404 BATCH_NOT_FOUND`. | Reversible: sí | Aprobado por: owner.
+  - D275: las latencias van en milisegundos enteros (`Math.round`), el p95 con `percentile_cont(0.95)`, y ambas son
+    `null` si no hay llamadas elegibles. | Reversible: sí | Aprobado por: owner.
+  - D276: todas las claves de los mapas aparecen siempre, en el orden de su catálogo: los enum de severidad, motivo y
+    operación, y los campos de `SchemaDefinition`. | Reversible: sí | Aprobado por: owner.
+  - D277: `BATCH_VIEW` usa la constante `AiCallLogRepository.SPENDS_BUDGET` en lugar de su copia literal (D271).
+    | Reversible: sí | Aprobado por: owner.
+  - D278: los tests de coherencia siembran sus lotes en una ventana propia de 2001, porque el PostgreSQL de
+    Testcontainers es compartido por toda la suite. Los valores esperados se escriben a mano desde lo sembrado. Un
+    test aparte pasa un CSV por el job real y compara las métricas del lote con su detalle (B.2). | Reversible: sí
+    | Aprobado por: owner.
+  - D279: AC-15.5 siembra 100 000 registros con `generate_series` una vez por clase, hace `ANALYZE` (lo que
+    autovacuum hace solo tras una carga) y los borra al terminar. Mide la mediana de 3 llamadas, tras un
+    calentamiento, para el alcance global, una ventana y un lote. | Reversible: sí | Aprobado por: owner.
+- Medida de AC-15.5 en local, con 100 000 registros: alcance global 38 ms, ventana 36 ms, un lote 46 ms; el umbral es
+  1 s. El test añade unos 3 s a la suite completa, porque el contexto de Spring ya está en caché.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.3, solo
+  viñetas nuevas), 🟠 `docs/CHANGELOG.md`.
