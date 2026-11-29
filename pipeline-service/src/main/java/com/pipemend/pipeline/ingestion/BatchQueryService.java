@@ -16,7 +16,6 @@ import tools.jackson.databind.json.JsonMapper;
 public class BatchQueryService {
 
     private static final Set<String> STATUSES = Set.of("RECEIVED", "RUNNING", "COMPLETED", "FAILED", "REJECTED");
-    private static final int MAX_SIZE = 200;
 
     private final IngestionBatchRepository batches;
     private final JsonMapper json;
@@ -34,17 +33,11 @@ public class BatchQueryService {
         if (status != null && !STATUSES.contains(status)) {
             throw new InvalidQueryParameterException("The parameter 'status' must be one of " + STATUSES + ".");
         }
-        if (page < 0) {
-            throw new InvalidQueryParameterException("The parameter 'page' must be 0 or greater.");
-        }
-        // docs/06 B: above the maximum is an error, never a silently smaller page.
-        if (size < 1 || size > MAX_SIZE) {
-            throw new InvalidQueryParameterException("The parameter 'size' must be between 1 and " + MAX_SIZE + ".");
-        }
+        PageResponse.check(page, size);
         long total = batches.count(status);
         List<BatchResponse> content =
                 batches.page(status, page, size).stream().map(this::response).toList();
-        return new PageResponse<>(content, page, size, total, (total + size - 1) / size);
+        return PageResponse.of(content, page, size, total);
     }
 
     private BatchResponse response(BatchView batch) {

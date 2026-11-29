@@ -68,7 +68,8 @@ class OpenApiDocumentationTest {
                         "get /api/v1/ingestions",
                         "get /api/v1/ingestions/{batchId}",
                         "get /api/v1/metrics/summary",
-                        "get /api/v1/quarantine/{id}");
+                        "get /api/v1/quarantine/{id}",
+                        "get /api/v1/corrections");
     }
 
     @Test

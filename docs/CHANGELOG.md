@@ -2495,3 +2495,30 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian:
   - `ObservabilityJobTest`: su contexto y sus esperas; las aserciones quedan iguales.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Lista de correcciones (2026-11-29)
+- Rama `feat/FR-16-corrections`, el segundo de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.3). Nuevo
+  `GET /api/v1/corrections?batchId=&field=&operation=&page=&size=` con elementos de la forma de `06` B.5,
+  documentado en OpenAPI con su 200, su 400 y su 404.
+  - `06` B.5 recoge tres viñetas: la lista y su orden, los filtros y sus errores, y `confidence` sin ceros finales.
+  - No hay códigos nuevos: usa `INVALID_PARAMETER` y `BATCH_NOT_FOUND`.
+- Aprobación del owner (2026-11-29): la frase de FR-16 de la entrada "Detalle de cuarentena", con sus cuatro
+  precisiones.
+- Decisiones:
+  - D290: la lista de correcciones se ordena por `id` ascendente (P6). | Reversible: sí | Aprobado por: owner.
+  - D291: `field` se valida contra los campos canónicos del `SchemaDefinition` cargado, no contra una lista escrita
+    a mano, y `operation` contra las 6 operaciones; se distinguen mayúsculas, y otro valor da
+    `400 INVALID_PARAMETER` (P7). | Reversible: sí | Aprobado por: owner.
+  - D292: un `batchId` que no existe da `404 BATCH_NOT_FOUND`, como en B.3, no una página vacía.
+    | Reversible: sí | Aprobado por: owner.
+  - D295: `confidence` (`numeric(4,3)`) se escribe sin ceros finales (`stripTrailingZeros`): `0.97`, `1` y `0`, sin
+    notación científica, con test de 1.000 y 0.000. | Reversible: sí | Aprobado por: owner.
+  - D296: la comprobación de `page` y `size` y el cálculo de `totalPages` pasan a `PageResponse` y los comparten la
+    lista de lotes y la de correcciones. Ningún test de FR-14 cambia. | Reversible: sí | Aprobado por: owner.
+  - D297: la lista incluye correcciones de lotes en cualquier estado; el alcance de solo `COMPLETED` de B.3 es para
+    los agregados. | Reversible: sí | Aprobado por: owner.
+  - `salesTransactionId` sale de un `JOIN` por `(batch_id, source_row_number)` (`05` §3.4).
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/corrections`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.5, tres
+  viñetas), 🟠 `docs/CHANGELOG.md`.
