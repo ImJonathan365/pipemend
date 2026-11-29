@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.pipemend.pipeline.PostgresTestConfiguration;
+import com.pipemend.pipeline.batch.IngestionJobConfiguration;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -25,9 +27,14 @@ import org.springframework.web.client.RestClient;
 
 /**
  * The meters of NFR-09 after the real job, with ai-service down: what they add equals what the tables hold for the
- * batch. The registry is shared by the context, so the test waits for every other batch to end and compares deltas.
+ * batch. The context, and so its registry, is this test's own: no other test launches a job in it. Its startup
+ * reconciliation may still launch jobs for batches other tests left behind, so the test compares deltas taken while
+ * no job execution runs.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// The property only gives the test a context of its own; nothing reads it.
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "pipemend-test.context=observability")
 @Import(PostgresTestConfiguration.class)
 class ObservabilityJobTest {
 
@@ -43,10 +50,13 @@ class ObservabilityJobTest {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    JobRepository jobs;
+
     @Test
     void nfr_09_theMetersOfABatchAreWhatItsTablesHold() {
         RestClient http = RestClient.create("http://localhost:" + port);
-        await().atMost(Duration.ofMinutes(1)).until(() -> running() == 0);
+        await().atMost(Duration.ofMinutes(1)).until(this::noJobRuns);
         Map<String, Double> before = snapshot();
 
         String item = "ITEM " + UUID.randomUUID();
@@ -58,6 +68,8 @@ class ObservabilityJobTest {
                 + "536369,85123A," + item + ",6 units,2010-12-01 08:26:00,2.55,17850,United Kingdom\n";
         UUID batchId = upload(http, csv);
         await().atMost(Duration.ofMinutes(1)).until(() -> "COMPLETED".equals(status(batchId)));
+        // The job's end time is written after afterJob, which records the batch duration.
+        await().atMost(Duration.ofMinutes(1)).until(this::noJobRuns);
         Map<String, Double> after = snapshot();
 
         Map<String, Object> batch = jdbc.sql("""
@@ -110,10 +122,9 @@ class ObservabilityJobTest {
         return after.get(key) - before.get(key);
     }
 
-    private long running() {
-        return jdbc.sql("SELECT count(*) FROM ingestion_batch WHERE status IN ('RECEIVED', 'RUNNING')")
-                .query(Long.class)
-                .single();
+    // Job executions, not ingestion_batch rows: other tests seed RUNNING batches that no job will ever end.
+    private boolean noJobRuns() {
+        return jobs.findRunningJobExecutions(IngestionJobConfiguration.JOB_NAME).isEmpty();
     }
 
     private String status(UUID batchId) {
