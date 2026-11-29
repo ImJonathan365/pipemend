@@ -1,5 +1,8 @@
 package com.pipemend.pipeline.persistence;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,13 +52,17 @@ public class AiCallLogRepository {
             @Nullable Integer outputTokens,
             @Nullable String errorDetail) {}
 
+    static final String LATENCY_TIMER = "pipemend.ai.triage.latency";
+
     private final JdbcClient jdbc;
     private final TransactionTemplate ownTransaction;
+    private final MeterRegistry meters;
 
-    public AiCallLogRepository(JdbcClient jdbc, PlatformTransactionManager transactions) {
+    public AiCallLogRepository(JdbcClient jdbc, PlatformTransactionManager transactions, MeterRegistry meters) {
         this.jdbc = jdbc;
         this.ownTransaction = new TransactionTemplate(transactions);
         this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.meters = meters;
     }
 
     public void save(Entry entry) {
@@ -83,6 +90,21 @@ public class AiCallLogRepository {
                 .param("outputTokens", entry.outputTokens())
                 .param("errorDetail", truncateUtf8(storable(entry.errorDetail()), ERROR_DETAIL_MAX_BYTES))
                 .update());
+        // D285: every logical call passes here, so the timer counts what ai_call_log holds, and it records the
+        // latency of the call, not the time of this insert.
+        Timer.builder(LATENCY_TIMER)
+                .tag("outcome", latencyOutcome(entry.outcome()))
+                .register(meters)
+                .record(Duration.ofMillis(entry.latencyMs()));
+    }
+
+    /** NFR-09 names only three outcomes: error covers every failure, CIRCUIT_OPEN included. */
+    private static String latencyOutcome(Outcome outcome) {
+        return switch (outcome) {
+            case SUCCESS -> "success";
+            case CACHE_HIT -> "cache_hit";
+            default -> "error";
+        };
     }
 
     /**

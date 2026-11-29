@@ -24,6 +24,7 @@ import com.pipemend.pipeline.validation.Validator;
 import com.pipemend.pipeline.verifiers.CountryAliases;
 import com.pipemend.pipeline.verifiers.Verifiers;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.springframework.batch.core.ExitStatus;
@@ -94,9 +95,10 @@ public class IngestionJobConfiguration {
             Step schemaCheckStep,
             Step processRecordsStep,
             Step finalizeStep,
-            IngestionBatchRepository batches) {
+            IngestionBatchRepository batches,
+            MeterRegistry meters) {
         return new JobBuilder(JOB_NAME, jobRepository)
-                .listener(new BatchStatusListener(batches))
+                .listener(new BatchStatusListener(batches, meters))
                 .start(intakeStep)
                 .on(REJECTED.getExitCode())
                 .end(REJECTED.getExitCode())
@@ -156,6 +158,7 @@ public class IngestionJobConfiguration {
             ItemStreamReader<RawRecord> rawRecordReader,
             ItemProcessor<RawRecord, ProcessedRecord> recordProcessor,
             ProcessedRecordWriter processedRecordWriter,
+            MeterRegistry meters,
             @Value("${pipemend.chunk-size}") int chunkSize) {
         // No skip policy and no retry: an unexpected record becomes PROCESSING_ERROR in the processor, and any
         // other exception fails the chunk and the job (NFR-06).
@@ -165,6 +168,7 @@ public class IngestionJobConfiguration {
                 .reader(rawRecordReader)
                 .processor(recordProcessor)
                 .writer(processedRecordWriter)
+                .listener(new RecordMetricsListener(meters))
                 .build();
     }
 
