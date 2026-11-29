@@ -2473,3 +2473,25 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine/{id}`.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
   viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Aislamiento de ObservabilityJobTest (2026-11-29)
+- Rama `fix/NFR-09-observability-test-isolation`. `ObservabilityJobTest` (de la rama de NFR-09) esperaba a que no
+  quedara ningún lote `RECEIVED` o `RUNNING` en la base compartida. Otros tests (por ejemplo
+  `MetricsSummaryEndpointTest`) siembran lotes `RUNNING` que ningún job termina, así que fallaba por timeout cuando
+  corría después de ellos. El orden de las clases cambia entre corridas, y el CI de `dev` salió verde por suerte.
+  - Ahora tiene su propio contexto de Spring (una propiedad propia en `@SpringBootTest`, que nada lee), con su propio
+    registro de métricas, y espera a que no haya ninguna ejecución de `ingestionJob` en curso, no a filas de
+    `ingestion_batch`. Espera lo mismo antes de la foto final, porque la fecha de fin del job se escribe después de
+    `afterJob`, que registra la duración.
+  - La reconciliación de arranque del contexto nuevo lanza los lotes `RECEIVED` que dejaron otros tests, y esos
+    jobs escriben en el registro nuevo (D286). Sus ejecuciones existen desde que la reconciliación termina, antes de
+    que corra el test, así que la foto inicial espera a que acaben. Los lotes `RUNNING` sembrados no tienen
+    ejecución y no entran en la condición.
+  - Las aserciones no cambian: deltas exactos, incluido `batches = 1`. No cambia código de producción.
+- Aprobación del owner (2026-11-29): "Apruebo la rama fix/NFR-09-observability-test-isolation desde dev: cambiar el
+  test existente ObservabilityJobTest para que tenga su propio contexto de Spring (una propiedad propia en
+  @SpringBootTest), con su propio registro de métricas, y sustituir la espera global sobre ingestion_batch, sin
+  debilitar ninguna aserción, con una entrada en docs/CHANGELOG.md."
+- Tests existentes que cambian:
+  - `ObservabilityJobTest`: su contexto y sus esperas; las aserciones quedan iguales.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
