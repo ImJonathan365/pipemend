@@ -794,6 +794,11 @@
           "200": {
             "content": {
               "application/json": {
+                "example": {
+                  "provider": "mock",
+                  "providerConfigured": true,
+                  "status": "ok"
+                },
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponse"
                 }
@@ -816,6 +821,25 @@
           "200": {
             "content": {
               "application/json": {
+                "example": {
+                  "cache": {
+                    "entries": 12,
+                    "maxEntries": 5000
+                  },
+                  "limits": {
+                    "llmCallsToday": 0,
+                    "maxLlmCallsPerDay": 2000,
+                    "requestDeadlineSeconds": 25
+                  },
+                  "model": "mock-rules-v1",
+                  "promptVersions": {
+                    "schemaDrift": "schema_drift_v1",
+                    "triage": "triage_v1"
+                  },
+                  "provider": "mock",
+                  "service": "pipemend-ai-service",
+                  "version": "0.1.0"
+                },
                 "schema": {
                   "$ref": "#/components/schemas/InfoResponse"
                 }
@@ -832,7 +856,7 @@
     },
     "/v1/triage": {
       "post": {
-        "description": "AC-08.1. It only proposes: the policy in pipeline-service decides (ADR-0003).",
+        "description": "Explains, classifies and proposes a correction for each violation of one record (AC-08.1).\n\nIt only proposes: the deterministic policy in pipeline-service decides (ADR-0003). Every error\nis problem+json with a stable `code` (docs/06 A.5).",
         "operationId": "triage_v1_triage_post",
         "parameters": [
           {
@@ -856,6 +880,93 @@
         "requestBody": {
           "content": {
             "application/json": {
+              "examples": {
+                "formatErrors": {
+                  "summary": "A row with three format errors",
+                  "value": {
+                    "batchId": "8a2e6d1c-43b2-4f55-8f6b-1f2b3c4d5e6f",
+                    "options": {
+                      "explanationLanguage": "es"
+                    },
+                    "record": {
+                      "raw": {
+                        "Country": "UK",
+                        "Customer ID": "[REDACTED]",
+                        "Description": "SET/10 IVORY POLKADOT PARTY CANDLES",
+                        "Invoice": "536520",
+                        "InvoiceDate": "25/12/2010 08:26",
+                        "Price": "£1,25",
+                        "Quantity": "12",
+                        "StockCode": "21123"
+                      },
+                      "sourceRowNumber": 152
+                    },
+                    "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                    "schema": {
+                      "name": "sales_transaction",
+                      "version": "1"
+                    },
+                    "source": {
+                      "filename": "dirty-1k.csv",
+                      "type": "CSV"
+                    },
+                    "violations": [
+                      {
+                        "errorCode": "INVALID_FORMAT",
+                        "exceptionType": "java.time.format.DateTimeParseException",
+                        "expected": {
+                          "format": "yyyy-MM-dd HH:mm:ss",
+                          "min": "2009-01-01 00:00:00",
+                          "type": "datetime"
+                        },
+                        "field": "invoice_date",
+                        "receivedValue": "25/12/2010 08:26",
+                        "sourceHeader": "InvoiceDate",
+                        "technicalMessage": "Text '25/12/2010 08:26' could not be parsed at index 2",
+                        "violationId": "v1"
+                      },
+                      {
+                        "errorCode": "INVALID_FORMAT",
+                        "exceptionType": "java.lang.NumberFormatException",
+                        "expected": {
+                          "decimalSeparator": ".",
+                          "max": "100000",
+                          "min": "0",
+                          "scale": 2,
+                          "type": "decimal"
+                        },
+                        "field": "unit_price",
+                        "receivedValue": "£1,25",
+                        "sourceHeader": "Price",
+                        "technicalMessage": "Character £ is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark.",
+                        "violationId": "v2"
+                      },
+                      {
+                        "errorCode": "INVALID_ENUM_VALUE",
+                        "exceptionType": null,
+                        "expected": {
+                          "allowedValues": [
+                            "Australia",
+                            "Austria",
+                            "Belgium",
+                            "EIRE",
+                            "France",
+                            "Germany",
+                            "Spain",
+                            "United Kingdom"
+                          ],
+                          "type": "enum"
+                        },
+                        "field": "country",
+                        "receivedValue": "UK",
+                        "sourceHeader": "Country",
+                        "technicalMessage": "Value 'UK' is not in catalog countries.v1",
+                        "violationId": "v3"
+                      }
+                    ]
+                  }
+                }
+              },
               "schema": {
                 "$ref": "#/components/schemas/TriageRequest"
               }
@@ -867,6 +978,80 @@
           "200": {
             "content": {
               "application/json": {
+                "example": {
+                  "analyses": [
+                    {
+                      "classification": "AUTO_FIXABLE",
+                      "confidence": 0.97,
+                      "correction": {
+                        "operation": "PARSE_DATE",
+                        "originalValue": "25/12/2010 08:26",
+                        "parameters": {
+                          "sourcePattern": "dd/MM/yyyy HH:mm"
+                        },
+                        "proposedValue": "2010-12-25 08:26:00"
+                      },
+                      "explanation": "La fecha viene en formato día/mes/año (25/12/2010). Como el día es 25, no hay ambigüedad con el mes.",
+                      "field": "invoice_date",
+                      "rootCause": "FORMAT_MISMATCH",
+                      "severity": "LOW",
+                      "suggestedHumanAction": null,
+                      "violationId": "v1"
+                    },
+                    {
+                      "classification": "AUTO_FIXABLE",
+                      "confidence": 0.95,
+                      "correction": {
+                        "operation": "PARSE_NUMBER",
+                        "originalValue": "£1,25",
+                        "parameters": {
+                          "decimalSeparator": ",",
+                          "groupingSeparator": null,
+                          "strippedSymbols": [
+                            "£"
+                          ]
+                        },
+                        "proposedValue": "1.25"
+                      },
+                      "explanation": "El precio incluye el símbolo £ y usa coma como separador decimal (formato europeo).",
+                      "field": "unit_price",
+                      "rootCause": "LOCALE_FORMAT",
+                      "severity": "LOW",
+                      "suggestedHumanAction": null,
+                      "violationId": "v2"
+                    },
+                    {
+                      "classification": "AUTO_FIXABLE",
+                      "confidence": 0.96,
+                      "correction": {
+                        "operation": "MAP_TO_ENUM",
+                        "originalValue": "UK",
+                        "parameters": {},
+                        "proposedValue": "United Kingdom"
+                      },
+                      "explanation": "'UK' es la abreviatura habitual de Reino Unido; el catálogo usa 'United Kingdom'.",
+                      "field": "country",
+                      "rootCause": "SYNONYM",
+                      "severity": "LOW",
+                      "suggestedHumanAction": null,
+                      "violationId": "v3"
+                    }
+                  ],
+                  "maxSeverity": "LOW",
+                  "meta": {
+                    "cacheHit": false,
+                    "inputTokens": null,
+                    "latencyMs": 3,
+                    "llmCalls": 0,
+                    "model": "mock-rules-v1",
+                    "outputTokens": null,
+                    "promptVersion": "triage_v1",
+                    "provider": "mock"
+                  },
+                  "recordDecision": "AUTO_FIXABLE",
+                  "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                  "summary": "La fila tiene tres problemas de formato sin pérdida de información: fecha en formato día/mes/año, precio con símbolo de libra y coma decimal, y país abreviado."
+                },
                 "schema": {
                   "$ref": "#/components/schemas/TriageResponse"
                 }
@@ -877,6 +1062,20 @@
           "400": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "INVALID_REQUEST": {
+                    "summary": "Invalid request",
+                    "value": {
+                      "code": "INVALID_REQUEST",
+                      "detail": "requestId and the X-Request-Id header are different.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 400,
+                      "title": "Invalid request",
+                      "type": "https://pipemend.dev/problems/invalid-request"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -968,6 +1167,31 @@
           "422": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Validation error",
+                    "value": {
+                      "code": "VALIDATION_ERROR",
+                      "detail": "The request does not match the contract.",
+                      "errors": [
+                        {
+                          "loc": [
+                            "body",
+                            "violations",
+                            0,
+                            "errorCode"
+                          ],
+                          "type": "enum"
+                        }
+                      ],
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 422,
+                      "title": "Validation error",
+                      "type": "https://pipemend.dev/problems/validation-error"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -1059,6 +1283,32 @@
           "429": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "LLM_BUDGET_EXHAUSTED": {
+                    "summary": "LLM budget exhausted",
+                    "value": {
+                      "code": "LLM_BUDGET_EXHAUSTED",
+                      "detail": "LLM_MAX_CALLS_PER_DAY has been reached; only cached analyses are answered.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 429,
+                      "title": "LLM budget exhausted",
+                      "type": "https://pipemend.dev/problems/llm-budget-exhausted"
+                    }
+                  },
+                  "RATE_LIMITED": {
+                    "summary": "Rate limited",
+                    "value": {
+                      "code": "RATE_LIMITED",
+                      "detail": "The LLM provider limited the calls and the retry did not fit in the deadline.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 429,
+                      "title": "Rate limited",
+                      "type": "https://pipemend.dev/problems/rate-limited"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -1150,6 +1400,20 @@
           "500": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "INTERNAL_ERROR": {
+                    "summary": "Internal error",
+                    "value": {
+                      "code": "INTERNAL_ERROR",
+                      "detail": "The request could not be completed.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 500,
+                      "title": "Internal error",
+                      "type": "https://pipemend.dev/problems/internal-error"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -1241,6 +1505,32 @@
           "502": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "LLM_INVALID_OUTPUT": {
+                    "summary": "Invalid LLM output",
+                    "value": {
+                      "code": "LLM_INVALID_OUTPUT",
+                      "detail": "The LLM answered something outside the contract.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 502,
+                      "title": "Invalid LLM output",
+                      "type": "https://pipemend.dev/problems/llm-invalid-output"
+                    }
+                  },
+                  "LLM_PROVIDER_ERROR": {
+                    "summary": "LLM provider error",
+                    "value": {
+                      "code": "LLM_PROVIDER_ERROR",
+                      "detail": "The LLM provider failed or refused the call.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 502,
+                      "title": "LLM provider error",
+                      "type": "https://pipemend.dev/problems/llm-provider-error"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -1332,6 +1622,20 @@
           "503": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "PROVIDER_NOT_CONFIGURED": {
+                    "summary": "Provider not configured",
+                    "value": {
+                      "code": "PROVIDER_NOT_CONFIGURED",
+                      "detail": "The configured LLM provider cannot run.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 503,
+                      "title": "Provider not configured",
+                      "type": "https://pipemend.dev/problems/provider-not-configured"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {
@@ -1423,6 +1727,20 @@
           "504": {
             "content": {
               "application/problem+json": {
+                "examples": {
+                  "LLM_TIMEOUT": {
+                    "summary": "LLM timeout",
+                    "value": {
+                      "code": "LLM_TIMEOUT",
+                      "detail": "The LLM did not answer within the request deadline.",
+                      "instance": "/v1/triage",
+                      "requestId": "0b6c3f5e-7f0f-4a55-9d0e-2a1f0f1b6a10",
+                      "status": 504,
+                      "title": "LLM timeout",
+                      "type": "https://pipemend.dev/problems/llm-timeout"
+                    }
+                  }
+                },
                 "schema": {
                   "description": "RFC 9457 with the extensions of docs/06 A.5 and NFR-20.",
                   "properties": {

@@ -12,6 +12,7 @@ from structlog.typing import EventDict, WrappedLogger
 from app import __version__
 from app.api import system, triage
 from app.api.errors import REQUEST_ID_HEADER, internal_error, register_problem_handlers
+from app.api.examples import with_null_examples
 from app.config import get_settings
 from app.providers.base import ClosableProvider
 from app.services.cache import TriageCache
@@ -130,6 +131,8 @@ def create_app() -> FastAPI:
     register_problem_handlers(app)
     app.include_router(system.router)
     app.include_router(triage.router)
+    generated = app.openapi
+    app.openapi = lambda: with_null_examples(generated())  # type: ignore[method-assign]
     return app
 
 

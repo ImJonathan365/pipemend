@@ -67,7 +67,19 @@ public class MetricsController {
                                  "instance": "/api/v1/metrics/summary", "code": "INVALID_PARAMETER",
                                  "requestId": "5f1c2b3a-0d4e-4f6a-9b8c-7d6e5f4a3b2c"}
                                 """)))
-    @ApiResponse(responseCode = "404", description = "BATCH_NOT_FOUND: no batch with that batchId")
+    @ApiResponse(
+            responseCode = "404",
+            description = "BATCH_NOT_FOUND: no batch with that batchId",
+            content =
+                    @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            examples = @ExampleObject(value = """
+                                {"type": "https://pipemend.dev/problems/batch-not-found", "title": "Batch not found",
+                                 "status": 404,
+                                 "detail": "No batch with id 8a2e6d1c-43b2-4f55-8f6b-1f2b3c4d5e6f.",
+                                 "instance": "/api/v1/metrics/summary", "code": "BATCH_NOT_FOUND",
+                                 "requestId": "5f1c2b3a-0d4e-4f6a-9b8c-7d6e5f4a3b2c"}
+                                """)))
     @GetMapping("/summary")
     public MetricsSummary summary(
             @Parameter(description = "One batch, in any status") @RequestParam(required = false) @Nullable UUID batchId,

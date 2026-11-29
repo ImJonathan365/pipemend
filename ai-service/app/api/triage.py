@@ -1,7 +1,7 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Body, Depends, Header, Request
 
 from app.api.errors import (
     PROBLEM_MEDIA_TYPE,
@@ -9,6 +9,7 @@ from app.api.errors import (
     RequestIdMismatchError,
     problem_schema,
 )
+from app.api.examples import TRIAGE_PROBLEMS, TRIAGE_REQUEST, TRIAGE_RESPONSE
 from app.api.system import SettingsDep
 from app.config import Settings
 from app.domain.contracts import TriageRequest, TriageResponse
@@ -28,12 +29,23 @@ _ERRORS = {
     503: "PROVIDER_NOT_CONFIGURED",
     504: "LLM_TIMEOUT",
 }
-_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    status: {
-        "description": codes,
-        "content": {PROBLEM_MEDIA_TYPE: {"schema": problem_schema()}},
-    }
-    for status, codes in _ERRORS.items()
+_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {"content": {"application/json": {"example": TRIAGE_RESPONSE}}},
+    **{
+        status: {
+            "description": codes,
+            "content": {
+                PROBLEM_MEDIA_TYPE: {
+                    "schema": problem_schema(),
+                    "examples": {
+                        problem["code"]: {"summary": problem["title"], "value": problem}
+                        for problem in TRIAGE_PROBLEMS[status]
+                    },
+                }
+            },
+        }
+        for status, codes in _ERRORS.items()
+    },
 }
 
 
@@ -47,15 +59,29 @@ def get_provider(settings: SettingsDep, request: Request) -> LLMProvider:
     return providers[settings]
 
 
-@router.post("/v1/triage", summary="Analyse one invalid record", responses=_ERROR_RESPONSES)
+@router.post("/v1/triage", summary="Analyse one invalid record", responses=_RESPONSES)
 async def triage(
-    body: TriageRequest,
+    body: Annotated[
+        TriageRequest,
+        Body(
+            openapi_examples={
+                "formatErrors": {
+                    "summary": "A row with three format errors",
+                    "value": TRIAGE_REQUEST,
+                }
+            }
+        ),
+    ],
     request: Request,
     settings: SettingsDep,
     provider: Annotated[LLMProvider, Depends(get_provider)],
     header_id: Annotated[UUID | None, Header(alias=REQUEST_ID_HEADER)] = None,
 ) -> TriageResponse:
-    """AC-08.1. It only proposes: the policy in pipeline-service decides (ADR-0003)."""
+    """Explains, classifies and proposes a correction for each violation of one record (AC-08.1).
+
+    It only proposes: the deterministic policy in pipeline-service decides (ADR-0003). Every error
+    is problem+json with a stable `code` (docs/06 A.5).
+    """
     if header_id is not None and header_id != body.request_id:
         raise RequestIdMismatchError
     service = TriageService(
