@@ -2446,3 +2446,30 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
     `/actuator/health` incluyan `aiService` en `UP` y en `UNKNOWN`.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/03-requisitos-no-funcionales.md`
   (NFR-09, una frase), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Detalle de cuarentena (2026-11-29)
+- Rama `feat/FR-16-quarantine-detail`, la primera de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.2). Nuevo
+  `GET /api/v1/quarantine/{id}` con la forma de `06` B.4, documentado en OpenAPI con su 200, su 400 y su 404.
+  - `06` B.4 recoge dos viñetas: las columnas `jsonb` se devuelven tal como están guardadas, y los errores.
+  - `404 QUARANTINE_NOT_FOUND` es un código nuevo, del endpoint nuevo; no cambia ningún código existente.
+- Aprobación del owner (2026-11-29): "Apruebo FR-16 en tres PRs (D289): 4a feat/FR-16-quarantine-detail (AC-16.2 con
+  404 QUARANTINE_NOT_FOUND), 4b feat/FR-16-corrections (AC-16.3) y 4c feat/FR-16-quarantine-list (AC-16.1), con el
+  elemento y el orden de P6, los filtros de P7, el 404 BATCH_NOT_FOUND para un batchId inexistente en las listas,
+  PageResponse compartido, las listas sobre lotes de cualquier estado, los tests e inyecciones del plan, la ampliación
+  de la lista de operaciones en OpenApiDocumentationTest, y los cambios 🟠 en docs/06 B.4 y B.5 y docs/CHANGELOG.md,
+  con las decisiones D289 a D297." Con cuatro precisiones del owner: cada PR trae su informe, su entrada aquí y solo
+  los cambios de `06` que entrega; un test de `confidence` 1.000 y 0.000 en 4b; parar si un test de FR-14 tuviera que
+  cambiar por D296; parar si un PR pasa de ~400 líneas fuera de tests.
+- Decisiones:
+  - D289: FR-16 en tres PRs del mismo FR, en este orden: 4a (AC-16.2), 4b (AC-16.3) y 4c (AC-16.1). Primero lo que
+    no se recorta (`07` l.180); en uno solo serían unas 620 líneas fuera de tests, por encima de `09` l.87.
+    | Reversible: sí | Aprobado por: owner.
+  - D293: en `GET /api/v1/quarantine/{id}`, un `id` que no es un número da `400 INVALID_PARAMETER` y uno que no
+    existe, incluidos 0 y los negativos, `404 QUARANTINE_NOT_FOUND`. | Reversible: sí | Aprobado por: owner.
+  - D294: las columnas `jsonb` se devuelven como árbol JSON tal como están guardadas, y `null` si la columna es nula.
+    `rawPayload` sale sin redactar, como dice `05` §3.3. | Reversible: sí | Aprobado por: owner.
+  - D290 a D292 y D295 a D297 entran con 4b y 4c.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine/{id}`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
+  viñetas), 🟠 `docs/CHANGELOG.md`.

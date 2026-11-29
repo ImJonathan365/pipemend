@@ -5,6 +5,7 @@ import com.pipemend.pipeline.ingestion.DuplicateIngestionException;
 import com.pipemend.pipeline.ingestion.EmptyFileException;
 import com.pipemend.pipeline.ingestion.InvalidQueryParameterException;
 import com.pipemend.pipeline.ingestion.UnsupportedFileTypeException;
+import com.pipemend.pipeline.quarantine.QuarantineNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Locale;
@@ -45,6 +46,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(BatchNotFoundException.class)
     ResponseEntity<ProblemDetail> notFound(BatchNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, "BATCH_NOT_FOUND", "Batch not found", e, request);
+    }
+
+    @ExceptionHandler(QuarantineNotFoundException.class)
+    ResponseEntity<ProblemDetail> notFound(QuarantineNotFoundException e, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, "QUARANTINE_NOT_FOUND", "Quarantined record not found", e, request);
     }
 
     // Without this mapping a path or query value of the wrong type would end as a 500.
