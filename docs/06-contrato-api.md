@@ -531,6 +531,9 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 }
 ```
 
+- `rawPayload`, `violations`, `aiAnalysis` y `policyDecision` se devuelven tal como están guardados en sus columnas `jsonb`. `aiAnalysis` y `maxSeverity` son `null` si el registro no tiene análisis de IA, y `policyDecision` es `null` si la política no llegó a evaluarlo. `rawPayload` va sin redactar (`05` §3.3). <!-- owner, 2026-11-29 -->
+- `id` inexistente (incluidos 0 y los negativos) → `404 QUARANTINE_NOT_FOUND`; `id` que no es un número → `400 INVALID_PARAMETER`. <!-- owner, 2026-11-29 -->
+
 ## B.5 `GET /api/v1/corrections` (elemento)
 
 ```json
