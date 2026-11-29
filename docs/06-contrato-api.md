@@ -558,6 +558,10 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 
 `salesTransactionId` se resuelve por `JOIN` sobre `(batch_id, source_row_number)` (ver `05` §3.4). <!-- rev: R-14 -->
 
+- La lista es paginada como el resto de la parte B, con elementos de la forma de arriba, de lotes en cualquier estado, ordenados por `id` ascendente. <!-- owner, 2026-11-29 -->
+- Filtros opcionales, combinados con AND: `field` debe ser un campo canónico del esquema cargado (`sales_transaction` v1), y `operation`, una operación de `05` §3.4 (`TRIM`, `NORMALIZE_CASE`, `PARSE_DATE`, `PARSE_NUMBER`, `MAP_TO_ENUM`, `NULLIFY_TOKEN`); se distinguen mayúsculas. Otro valor → `400 INVALID_PARAMETER`. Un `batchId` que no es UUID → `400 INVALID_PARAMETER`; uno que no existe → `404 BATCH_NOT_FOUND`, como en B.3. <!-- owner, 2026-11-29 -->
+- `confidence` se escribe sin ceros finales: `0.97`, `1` o `0`, nunca `0.970`. <!-- owner, 2026-11-29 -->
+
 ## Mapeo DTO ↔ tabla (para evitar desalineaciones)
 
 | JSON (`camelCase`) | Columna (`snake_case`) |
