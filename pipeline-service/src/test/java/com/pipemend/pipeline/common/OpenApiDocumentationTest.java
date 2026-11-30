@@ -67,6 +67,8 @@ class OpenApiDocumentationTest {
                         "post /api/v1/ingestions",
                         "get /api/v1/ingestions",
                         "get /api/v1/ingestions/{batchId}",
+                        "get /api/v1/ingestions/samples",
+                        "post /api/v1/ingestions/samples/{sampleName}",
                         "get /api/v1/metrics/summary",
                         "get /api/v1/quarantine",
                         "get /api/v1/quarantine/{id}",
@@ -105,13 +107,30 @@ class OpenApiDocumentationTest {
             assertThat(response.getValue().path("content").propertyNames())
                     .as(label)
                     .doesNotContain("*/*");
-            // A malformed example text would arrive as a string; each one must be a JSON object.
+            // A malformed example text would arrive as a string; each one must be a JSON object, or a non-empty
+            // array of objects for a list answered as an array (the samples listing of FR-03).
             assertThat(examples(response.getValue()))
                     .as(label)
                     .isNotEmpty()
-                    .allSatisfy(
-                            example -> assertThat(example.isObject()).as(label).isTrue());
+                    .allSatisfy(example -> assertThat(isObjectOrArrayOfObjects(example))
+                            .as(label)
+                            .isTrue());
         }
+    }
+
+    private static boolean isObjectOrArrayOfObjects(JsonNode example) {
+        if (example.isObject()) {
+            return true;
+        }
+        if (!example.isArray() || example.isEmpty()) {
+            return false;
+        }
+        for (JsonNode element : example) {
+            if (!element.isObject()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<JsonNode> examples(JsonNode response) {
