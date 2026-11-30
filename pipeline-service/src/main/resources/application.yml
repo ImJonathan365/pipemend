@@ -30,6 +30,8 @@ spring:
 
 pipemend:
   inbox-dir: /data/inbox
+  # FR-03: the Dockerfile copies data/samples here.
+  samples-dir: /app/samples
   chunk-size: ${PIPELINE_CHUNK_SIZE:100}
   ai:
     base-url: ${AI_SERVICE_BASE_URL:http://ai-service:8000}

@@ -564,6 +564,18 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 - Filtros opcionales, combinados con AND: `field` debe ser un campo canónico del esquema cargado (`sales_transaction` v1), y `operation`, una operación de `05` §3.4 (`TRIM`, `NORMALIZE_CASE`, `PARSE_DATE`, `PARSE_NUMBER`, `MAP_TO_ENUM`, `NULLIFY_TOKEN`); se distinguen mayúsculas. Otro valor → `400 INVALID_PARAMETER`. Un `batchId` que no es UUID → `400 INVALID_PARAMETER`; uno que no existe → `404 BATCH_NOT_FOUND`, como en B.3. <!-- owner, 2026-11-29 -->
 - `confidence` se escribe sin ceros finales: `0.97`, `1` o `0`, nunca `0.970`. <!-- owner, 2026-11-29 -->
 
+## B.6 `GET /api/v1/ingestions/samples` y `POST /api/v1/ingestions/samples/{sampleName}`
+
+```json
+[
+  { "name": "clean-1k.csv", "sourceType": "CSV", "sizeBytes": 87484 },
+  { "name": "dirty-1k.csv", "sourceType": "CSV", "sizeBytes": 87413 }
+]
+```
+
+- El listado es un array sin paginar de los archivos de `/app/samples`, ordenado por `name`, que es el nombre del archivo con su extensión. Los `*.labels.csv` no entran en la imagen ni en el listado. Hasta FR-02 solo se listan archivos `.csv`. <!-- owner, 2026-11-29 -->
+- `POST` con un `sampleName` que coincide exactamente (distinguiendo mayúsculas) con un `name` del listado se comporta como `POST /api/v1/ingestions` con ese archivo: `202` con el cuerpo de B.1 y `409 DUPLICATE_INGESTION` con `existingBatchId` si ya se procesó (AC-03.1, AC-03.4). Cualquier otro nombre → `404 SAMPLE_NOT_FOUND` (AC-03.2). <!-- owner, 2026-11-29 -->
+
 ## Mapeo DTO ↔ tabla (para evitar desalineaciones)
 
 | JSON (`camelCase`) | Columna (`snake_case`) |

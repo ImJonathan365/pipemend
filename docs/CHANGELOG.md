@@ -2546,3 +2546,58 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine`.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
   viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Muestras empaquetadas (2026-11-29)
+- Rama `feat/FR-03-samples` (`07` l.136; FR-03, AC-03.1 a AC-03.4). Nuevos `GET /api/v1/ingestions/samples` y
+  `POST /api/v1/ingestions/samples/{sampleName}`, que reutiliza `IngestionService` tal cual, documentados en OpenAPI.
+  - `06` recoge la nueva sección B.6: la forma del listado (P11), el nombre exacto y `404 SAMPLE_NOT_FOUND`.
+  - `SAMPLE_NOT_FOUND` es un código de un endpoint nuevo; no cambia nada de lo existente.
+  - P10 opción (a): la imagen de `pipeline-service` se construye desde la raíz del repo y lleva las muestras en
+    `/app/samples`. El `.dockerignore` raíz es una lista de permitidos y se borra `pipeline-service/.dockerignore`.
+  - AC-03.3 queda parcial: `dirty-1k.json` llega con FR-19, si entra.
+  - `scripts/demo.sh` y su manejo del `409` (AC-03.4) quedan para su tarea (`07` l.161).
+- Aprobación del owner (2026-11-29): "Apruebo la rama 5 feat/FR-03-samples (AC-03.1 a AC-03.4): GET
+  /api/v1/ingestions/samples con la forma de P11 y POST /api/v1/ingestions/samples/{sampleName} reutilizando
+  IngestionService, con 404 SAMPLE_NOT_FOUND documentado en docs/06 B.6; P10 opción (a) con el contexto de build en la
+  raíz, el cambio 🟠 del build de pipeline-service en docker-compose.yml, el Dockerfile del pipeline, el .dockerignore
+  raíz como lista de permitidos y el borrado de pipeline-service/.dockerignore; las etiquetas fuera de la imagen; el
+  test DockerBuildContextTest de que .env no entra en la imagen con sus inyecciones; la ampliación de la lista de
+  operaciones en OpenApiDocumentationTest; los cambios 🟠 en docs/06 y docs/CHANGELOG.md; con las decisiones D298 a
+  D304." Precisiones: un WARN al arrancar si falta el directorio de muestras, y la verificación obligatoria con el
+  build real y una prueba de humo.
+- Aprobación del owner (2026-11-29): "Apruebo cambiar en OpenApiDocumentationTest.assertDocumented la comprobación de
+  que cada ejemplo es un objeto JSON para que acepte también un array no vacío cuyos elementos sean todos objetos,
+  para el listado de muestras de P11 en feat/FR-03-samples."
+- Decisiones:
+  - D298: contexto de build en la raíz, `.dockerignore` raíz como lista de permitidos, sin
+    `pipeline-service/.dockerignore`. | Reversible: sí | Aprobado por: owner.
+  - D299: los `*.labels.csv` no entran en la imagen y el listado también los filtra. | Reversible: sí | Aprobado por:
+    owner.
+  - D300: el listado es un array sin paginar, ordenado por `name` (el nombre del archivo con su extensión).
+    | Reversible: sí | Aprobado por: owner.
+  - D301: `sampleName` se compara exactamente con el listado; nunca se construye una ruta con lo que llega.
+    | Reversible: sí | Aprobado por: owner.
+  - D302: el directorio es `pipemend.samples-dir` (`/app/samples`) en `application.yml`; si no existe, el listado sale
+    vacío, el arranque no falla y se registra un WARN. | Reversible: sí | Aprobado por: owner.
+  - D303: hasta FR-02 solo se listan archivos `.csv`. | Reversible: sí | Aprobado por: owner.
+  - D304: `DockerBuildContextTest` exporta con `docker build --output` desde `FROM scratch` un contexto ficticio con
+    el `.dockerignore` real; el `.env` del repo nunca entra en juego. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/ingestions/samples` y
+    `post /api/v1/ingestions/samples/{sampleName}`; `assertDocumented` acepta como ejemplo un objeto o un array no
+    vacío de objetos, con su comentario ajustado. Inyección I7 en tres variantes (texto mal formado, array vacío,
+    array con un elemento que no es objeto): las tres hacen fallar
+    `ac_18_3_everyOperationOfTheApiHasADescriptionAndAnExamplePerResponse`.
+- Cambio de configuración de test (aprobación del owner, 2026-11-29: "Apruebo cambiar PostgresTestConfiguration
+  para que registre pipemend.samples-dir como directorio temporal por contexto, como pipemend.inbox-dir, y que
+  SamplesEndpointTest use ese directorio sin un contexto de Spring propio, y además subir max_connections del
+  contenedor de test a 200 con withCommand, en feat/FR-03-samples."):
+  - Causa medida: con un contexto de Spring más (el primer `SamplesEndpointTest`), el PostgreSQL compartido de los
+    tests respondió `FATAL: sorry, too many clients already` (SQL state 53300) en 3 de 13 suites completas, y
+    `MigrationTest` cayó por ello. Cada contexto en caché mantiene su pool de 10 conexiones contra un solo contenedor.
+  - `PostgresTestConfiguration` registra `pipemend.samples-dir` como directorio temporal por contexto, como
+    `pipemend.inbox-dir`, y el contenedor arranca con `max_connections=200` (conserva el `fsync=off` por defecto del
+    módulo). `SamplesEndpointTest` ya no crea un contexto propio.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docker-compose.yml` (el `build` de
+  `pipeline-service`), 🟠 `docs/06-contrato-api.md` (B.6), 🟠 `docs/CHANGELOG.md`. `data/samples/**` no cambia: solo se
+  copia a la imagen.

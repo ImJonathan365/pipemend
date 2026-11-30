@@ -51,7 +51,8 @@ services:
       retries: 20
 
   pipeline-service:
-    build: ./pipeline-service
+    # The root context lets the image carry data/samples (FR-03); the root .dockerignore is an allow-list.
+    build: { context: ., dockerfile: pipeline-service/Dockerfile }
     # The PostgreSQL credentials reach only this service and postgres (NFR-14, R-36). Several of
     # the AI_* / PIPELINE_* values below are not read by any code yet: they arrive with FR-08,
     # FR-09 and FR-01 in Sprints 2-4. They are passed now so docs/04 section 8 and the running
