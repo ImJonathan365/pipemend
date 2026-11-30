@@ -533,6 +533,8 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 
 - `rawPayload`, `violations`, `aiAnalysis` y `policyDecision` se devuelven tal como están guardados en sus columnas `jsonb`. `aiAnalysis` y `maxSeverity` son `null` si el registro no tiene análisis de IA, y `policyDecision` es `null` si la política no llegó a evaluarlo. `rawPayload` va sin redactar (`05` §3.3). <!-- owner, 2026-11-29 -->
 - `id` inexistente (incluidos 0 y los negativos) → `404 QUARANTINE_NOT_FOUND`; `id` que no es un número → `400 INVALID_PARAMETER`. <!-- owner, 2026-11-29 -->
+- `GET /api/v1/quarantine` (lista) es paginada como el resto de la parte B, de lotes en cualquier estado, ordenada por `id` ascendente. Cada elemento lleva `id`, `batchId`, `sourceRowNumber`, `status`, `quarantineReason`, `maxSeverity`, `summary` y `createdAt`, sin `rawPayload`, `violations`, `aiAnalysis` ni `policyDecision`, que quedan para el detalle. <!-- owner, 2026-11-29 -->
+- Filtros opcionales de la lista, combinados con AND y distinguiendo mayúsculas: `severity` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL` o `UNCLASSIFIED`, que selecciona los registros sin análisis de IA, como en AC-15.6), `reason` (los motivos de `02` §5) y `status` (`PENDING_REVIEW`, `RESOLVED`, `DISCARDED`). Otro valor → `400 INVALID_PARAMETER`. Un `batchId` que no es UUID → `400 INVALID_PARAMETER`; uno que no existe → `404 BATCH_NOT_FOUND`, como en B.3. `totalElements` cuenta solo los registros que cumplen los filtros. <!-- owner, 2026-11-29 -->
 
 ## B.5 `GET /api/v1/corrections` (elemento)
 

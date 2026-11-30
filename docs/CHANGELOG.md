@@ -2522,3 +2522,27 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/corrections`.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.5, tres
   viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Lista de cuarentena (2026-11-29)
+- Rama `feat/FR-16-quarantine-list`, el último de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.1). Nuevo
+  `GET /api/v1/quarantine?batchId=&severity=&reason=&status=&page=&size=`, documentado en OpenAPI con su 200, su 400
+  y su 404.
+  - `06` B.4 recoge dos viñetas: el elemento, el alcance y el orden de la lista, y los filtros con sus errores.
+  - No hay códigos nuevos: usa `INVALID_PARAMETER` y `BATCH_NOT_FOUND`.
+- Aprobación del owner (2026-11-29): la frase de FR-16 de la entrada "Detalle de cuarentena", con sus cuatro
+  precisiones.
+- Decisiones:
+  - D290: el elemento lleva `id`, `batchId`, `sourceRowNumber`, `status`, `quarantineReason`, `maxSeverity`,
+    `summary` y `createdAt`, sin las columnas `jsonb`, y la lista se ordena por `id` ascendente (P6).
+    | Reversible: sí | Aprobado por: owner.
+  - D291: `severity`, `reason` y `status` se validan contra sus valores (las severidades y los motivos salen de los
+    enums del código, `UNCLASSIFIED` = `max_severity IS NULL`); se distinguen mayúsculas, y otro valor da
+    `400 INVALID_PARAMETER` (P7). | Reversible: sí | Aprobado por: owner.
+  - D292: un `batchId` que no existe da `404 BATCH_NOT_FOUND`, como en B.3. | Reversible: sí | Aprobado por: owner.
+  - D296: la paginación usa `PageResponse.check` y `PageResponse.of`, como las otras dos listas.
+    | Reversible: sí | Aprobado por: owner.
+  - D297: la lista incluye registros de lotes en cualquier estado. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
+  viñetas), 🟠 `docs/CHANGELOG.md`.
