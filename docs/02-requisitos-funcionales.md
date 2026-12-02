@@ -14,10 +14,10 @@
 | ID | Requisito | Prioridad | Sprint |
 |---|---|---|---|
 | FR-01 | Ingesta de archivo CSV por carga (upload) | Must | 2 |
-| FR-02 | Ingesta de archivo JSON por carga | Should | 6 |
+| FR-02 | Ingesta de archivo JSON por carga | Should | ~~6~~ recortado (2026-12-01) |
 | FR-03 | Ejecución de datasets de muestra empaquetados | Should | 6 |
 | FR-04 | Registro de lote e idempotencia por checksum | Must | 2 |
-| FR-05 | Detección de *schema drift* y mapeo asistido por IA | Should | 7 |
+| FR-05 | Detección de *schema drift* y mapeo asistido por IA | Should | ~~7~~ recortado (2026-12-01) |
 | FR-06 | Validación contra schema declarativo versionado | Must | 2 |
 | FR-07 | Captura del contexto del error | Must | 3 |
 | FR-08 | Triage con IA de registros inválidos | Must | 3–4 |
@@ -33,8 +33,8 @@
 | FR-18 | Documentación OpenAPI en ambos servicios | Must | 2–6 |
 | FR-19 | Generador de datos sucios con *ground truth* | Must | 1 |
 | FR-20 | Evaluación de calidad del triage | Should (AC-20.3 es **Must**, Sprint 4) | 7 |
-| FR-21 | Reinicio de lote fallido | Could | 7 |
-| FR-22 | Marcar registro de cuarentena como resuelto/descartado | Could | 8 |
+| FR-21 | Reinicio de lote fallido | Could | 7 (endpoint recortado el 2026-11-12) |
+| FR-22 | Marcar registro de cuarentena como resuelto/descartado | Could | ~~8~~ recortado (2026-11-12) |
 | FR-23 | Reprocesamiento automático de la cuarentena | Won't | — |
 
 ## 2. Schema canónico del MVP: `sales_transaction` v1
@@ -139,7 +139,7 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 | Valor | Estado | Cuándo |
 |---|---|---|
 | `INVALID_FILE_FORMAT` | `REJECTED` | Archivo no parseable detectado después de crear el lote (JSON no-array, cabecera CSV duplicada o vacía), o con U+0000 en cualquier punto, literal o escapado en JSON: PostgreSQL no lo admite en `text` ni en `jsonb` <!-- owner, 2026-11-11 --> |
-| `SCHEMA_DRIFT_UNRESOLVED` | `REJECTED` | FR-05 no pudo resolver el mapeo (incluye IA no disponible durante el análisis de drift) |
+| `SCHEMA_DRIFT_UNRESOLVED` | `REJECTED` | FR-05 no pudo resolver el mapeo (incluye IA no disponible durante el análisis de drift). Con FR-05 recortado, lo produce cualquier cabecera que no sea idéntica a la esperada (AC-05.1) <!-- owner, 2026-12-01 --> |
 | `INVARIANT_VIOLATION` | `FAILED` | El chequeo de NFR-06 falló (indica un bug) |
 | `INFRASTRUCTURE_ERROR` | `FAILED` | BD inaccesible, archivo ilegible, disco lleno, excepción no controlada fuera del procesador |
 | `INTERRUPTED` | `FAILED` | El proceso se detuvo a mitad del job (reinicio del contenedor); detectado por la reconciliación de arranque (AC-04.6) |
@@ -183,6 +183,7 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 - **AC-01.1** — *Dado* un CSV válido de ≤ 50 MB, *cuando* se envía a `POST /api/v1/ingestions`, *entonces* la respuesta es `202 Accepted` con `batchId`, `status = RECEIVED|RUNNING` y un header `Location: /api/v1/ingestions/{batchId}`, en menos de 2 segundos (el procesamiento continúa en segundo plano).
 - **AC-01.2** — *Dado* un archivo cuya **extensión** no es `.csv` ni `.json` (sin distinguir mayúsculas), *cuando* se envía, *entonces* la respuesta es `415 Unsupported Media Type` en formato `application/problem+json` y no se crea lote. El formato se decide por la extensión; el `Content-Type` de la parte multipart **no** se usa para rechazar (curl y muchos clientes envían `application/octet-stream` para `.csv`). <!-- rev: R-18 -->
   - *Nota (owner, 2026-10-22):* hasta que exista FR-02, un archivo `.json` también responde `415`; al implementarse FR-02 se acepta como describe este criterio.
+  - *Nota (owner, 2026-12-01):* FR-02 está recortado, así que el `415` para `.json` es el comportamiento del MVP.
 - **AC-01.3** — *Dado* un archivo vacío, solo con cabecera, o un JSON `[]`, *cuando* se envía, *entonces* la respuesta es `400` con código `EMPTY_FILE` y no se crea lote.
 - **AC-01.4** — *Dado* un archivo > 50 MB (configurable `PIPELINE_MAX_UPLOAD_MB`), *cuando* se envía, *entonces* la respuesta es `413` con código `FILE_TOO_LARGE` en `problem+json`. `spring.servlet.multipart.max-file-size` y `max-request-size` se derivan de `PIPELINE_MAX_UPLOAD_MB` y la `MaxUploadSizeExceededException` se mapea explícitamente (si no, Spring responde con un error genérico).
 - **AC-01.5** — *Dado* un CSV con filas malformadas (columnas de más o de menos), *cuando* se procesa, *entonces* el lector **no** aborta el job; cada fila malformada se convierte en una violación `MALFORMED_ROW` y termina en cuarentena. El lector **NO DEBE** rellenar ni truncar columnas para "hacer encajar" la fila (p. ej., `DelimitedLineTokenizer.setStrict(false)` de Spring Batch lo hace en silencio y está prohibido). <!-- rev: R-18 -->
@@ -191,6 +192,8 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 - **AC-01.8** — *Dado* un CSV con cabeceras duplicadas o vacías, *entonces* el lote termina `REJECTED` con `INVALID_FILE_FORMAT` y ninguna fila se procesa. <!-- rev: R-18 -->
 
 ### FR-02 — Ingesta de archivo JSON por carga (Should)
+
+> **Recortado (owner, 2026-12-01)** según la línea de recorte de `07` §4 (punto 4). Queda como siguiente paso; los criterios siguientes se conservan como su diseño. Mientras tanto, un `.json` responde `415` (nota de AC-01.2).
 
 **Descripción:** El mismo endpoint acepta un archivo JSON cuyo contenido es un **array de objetos** con las mismas claves que las cabeceras del CSV.
 
@@ -212,6 +215,7 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 - **AC-03.1** — *Dado* un `sampleName` existente (listados en `GET /api/v1/ingestions/samples`), *cuando* se invoca, *entonces* se comporta exactamente como FR-01/FR-02 con ese archivo.
 - **AC-03.2** — *Dado* un `sampleName` inexistente, *entonces* `404`.
 - **AC-03.3** — Muestras mínimas: `clean-1k.csv`, `dirty-1k.csv` (con *ground truth*), `dirty-10k.csv`, `drift-legacy-headers.csv` (cabeceras de *Online Retail* original), `dirty-1k.json` (con su propio `labels`, ver `10` §3), `raw-natural-2k.csv` (suciedad natural, sin *ground truth*).
+  - *Nota (owner, 2026-12-01):* con FR-02 recortado, `dirty-1k.json` no se incluye. `drift-legacy-headers.csv` está en el listado, pero con FR-05 recortado su lote termina `REJECTED` con `SCHEMA_DRIFT_UNRESOLVED` (nota de FR-05).
 - **AC-03.4** — Como toda ingesta, una muestra ya procesada devuelve `409 DUPLICATE_INGESTION` (FR-04) con `existingBatchId`. Para repetir la demo se usa `docker compose down -v` o se consulta el lote existente; `scripts/demo.sh` DEBE tratar el `409` reutilizando `existingBatchId` en lugar de fallar. <!-- rev: R-35 -->
 
 ### FR-04 — Registro de lote e idempotencia por checksum (Must)
@@ -228,6 +232,9 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 - **AC-04.6** — *Dado* que `pipeline-service` arranca y existen lotes en `RUNNING` cuya `JobExecution` quedó en `STARTED` (el proceso murió a mitad del job), *entonces* una reconciliación de arranque los marca `FAILED` con `failure_reason = INTERRUPTED` (en Spring Batch 6: `JobOperator.recover(...)`), y los lotes en `RECEIVED` sin `JobExecution` se vuelven a encolar. Sin esto, un lote "zombi" queda en `RUNNING` para siempre y su archivo recibe `409` indefinidamente. (Must: es barato y es condición para que FR-21 funcione.)
 
 ### FR-05 — Detección de *schema drift* y mapeo asistido por IA (Should)
+
+> **Recortado (owner, 2026-12-01)** en el punto de control del fin del Sprint 6 (`07` §4 bis, más de 60 h acumuladas). El diseño (AC-05.1 a AC-05.8 y `06` A.2) queda como siguiente paso.
+> Comportamiento del MVP, medido el 2026-12-01 con `drift-legacy-headers.csv`: `schemaCheckStep` acepta solo cabeceras idénticas (AC-05.1, decisión del owner del 2026-10-21). Si no lo son, el lote termina `REJECTED` con `failure_reason = SCHEMA_DRIFT_UNRESOLVED`, `schema_mapping` nulo y un `schema_drift_report` con `reason`, `expectedHeaders` y `receivedHeaders`; no se llama a la IA y no se escribe ninguna fila (`read_count` sí refleja los registros contados en `intakeStep`). Reenviar el archivo crea otro lote `REJECTED` (AC-04.3b).
 
 **Descripción:** Antes de procesar filas, el job compara las cabeceras recibidas con las esperadas. Si difieren, intenta resolver el mapeo primero de forma determinista y luego con IA.
 
@@ -379,11 +386,15 @@ Salvo `TRIM`, todos los verificadores operan sobre `s = strip(original)` (defini
 
 ### FR-21 — Reinicio de lote fallido (Could)
 
+> **Endpoint recortado (owner, 2026-11-12)** en el punto de control del fin del Sprint 2 (`CHANGELOG`, "Sprint 4 — Registro de horas y punto de control del Sprint 2"). Se conserva el test de reinicio e idempotencia (AC-04.4). Hasta que exista, AC-04.3 es una limitación documentada.
+
 - **AC-21.1** — `POST /api/v1/ingestions/{batchId}/restart` reinicia la ejecución `FAILED` usando el mecanismo de reinicio de Spring Batch desde el último chunk confirmado.
 - **AC-21.2** — Tras el reinicio, se cumplen el invariante de conteo y la ausencia de duplicados (AC-04.4).
 - **AC-21.3** — Reiniciar un lote no `FAILED` → `409`.
 
 ### FR-22 — Marcar resolución de cuarentena (Could)
+
+> **Recortado (owner, 2026-11-12)** en el punto de control del fin del Sprint 2 (`CHANGELOG`, "Sprint 4 — Registro de horas y punto de control del Sprint 2").
 
 - **AC-22.1** — `PATCH /api/v1/quarantine/{id}` con `{"status": "RESOLVED" | "DISCARDED", "note": "..."}` actualiza estado, nota y `resolved_at`.
 - **AC-22.2** — No reprocesa ni mueve el registro a la tabla limpia (eso es FR-23, fuera de alcance).
