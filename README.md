@@ -59,7 +59,7 @@ Contributors — human or AI agent — should read [AGENTS.md](AGENTS.md) and
 
 ## Status
 
-**Sprint 5 of 8 completed (v0.5: real LLM providers — openai_compatible and anthropic — switchable via .env)** ([plan](docs/07-plan-de-sprints.md)).
+**Sprint 6 of 8 completed (v0.6: metrics, quarantine and corrections queries, OpenAPI docs and packaged samples; JSON input and schema drift were cut, see [docs/02](docs/02-requisitos-funcionales.md))** ([plan](docs/07-plan-de-sprints.md)).
 The full README (architecture diagram, 5-minute demo, evaluation results against ground truth,
 known limitations and roadmap) is a Sprint 8 deliverable.
 

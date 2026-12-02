@@ -35,11 +35,11 @@ Estimación de la revisión, por sprint, incluyendo el trabajo que agrega esta m
 | 3 | Camino inválido + IA mock | `v0.3` — Inválidos → triage mock → cuarentena | FR-07, FR-08 (mock), FR-11, FR-17 (mock) |
 | 4 | Auto-corrección segura | `v0.4` — **núcleo demostrable end-to-end con mock** | FR-09, FR-10, FR-12, FR-20 (AC-20.3) |
 | 5 | LLM reales | `v0.5` — Mismo flujo con proveedor real configurable | FR-17, NFR-11, NFR-12 |
-| 6 | Métricas y consultas | `v0.6` — **MVP completo (todos los Must)** + métricas, cuarentena, correcciones, JSON, muestras | FR-15, FR-16, FR-02, FR-03, FR-18 |
-| 7 | Drift, evaluación, robustez | `v0.7` — Schema drift + reporte de evaluación + reinicio | FR-05, FR-20, FR-21, NFR-04, NFR-10 |
+| 6 | Métricas y consultas | `v0.6` — **MVP completo (todos los Must)** + métricas, cuarentena, correcciones, ~~JSON~~, muestras. **Corrección:** `v0.6` no es el MVP completo; NFR-08 (MDC del job) queda para el Sprint 7, así que el MVP completo es `v0.7` <!-- owner, 2026-12-02 --> | FR-15, FR-16, ~~FR-02~~ (recortado, 2026-12-01), FR-03, FR-18 |
+| 7 | Drift, evaluación, robustez | `v0.7` — ~~Schema drift +~~ reporte de evaluación + reinicio | ~~FR-05~~ (recortado, 2026-12-01), FR-20, ~~FR-21~~ (endpoint recortado, 2026-11-12), NFR-04, NFR-08, NFR-10 |
 | 8 | Pulido y publicación | `v1.0` — Portafolio listo | FR-22 (opcional), NFR-19, DoD |
 
-Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **núcleo demostrable** (`v0.4`) aunque todo lo demás se recorte. **Precisión:** `v0.4` todavía no cumple todos los Must (faltan FR-15 métricas y FR-18 OpenAPI completo, que están en el Sprint 6); el **MVP completo** (todos los Must) es `v0.6`. La versión anterior llamaba "MVP" a `v0.4`, lo que invitaba a dar por cerrado el alcance Must antes de tiempo. <!-- rev: R-31 -->
+Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **núcleo demostrable** (`v0.4`) aunque todo lo demás se recorte. **Precisión:** `v0.4` todavía no cumple todos los Must (faltan FR-15 métricas y FR-18 OpenAPI completo, que están en el Sprint 6); el **MVP completo** (todos los Must) es `v0.6`. La versión anterior llamaba "MVP" a `v0.4`, lo que invitaba a dar por cerrado el alcance Must antes de tiempo. <!-- rev: R-31 --> **Corrección:** al cerrar el Sprint 6, NFR-08 (MDC del job) sigue pendiente para el Sprint 7, así que `v0.6` tampoco cumple todos los Must y el **MVP completo** pasa a ser `v0.7`. <!-- owner, 2026-12-02 -->
 
 ## 3. Detalle por sprint
 
@@ -135,7 +135,7 @@ Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **n�
 |---|---|
 | `GET /api/v1/metrics/summary` con filtros + test de coherencia (AC-15.3) | 2.5 |
 | `GET /api/v1/quarantine`, `/{id}`, `GET /api/v1/corrections` con paginación y filtros | 2 |
-| Lector JSON (FR-02) | 1.5 |
+| ~~Lector JSON (FR-02)~~ — recortado (owner, 2026-12-01; §4 punto 4) | ~~1.5~~ |
 | Muestras empaquetadas + endpoints de samples (FR-03) | 1 |
 | Anotaciones OpenAPI completas con ejemplos en ambos servicios (FR-18); Micrometer (NFR-09) | 2 |
 
@@ -145,13 +145,27 @@ Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **n�
 
 | Tarea | h |
 |---|---|
-| `schemaCheckStep`: normalización determinista + `/v1/schema-drift/analyze` (mock + prompt) + `SchemaMappingPolicy` + verificador de muestra (AC-05.7). **Time-box: 4 h**; si se excede, FR-05 se recorta con el diseño documentado | 3.5–4 |
+| ~~`schemaCheckStep`: normalización determinista + `/v1/schema-drift/analyze` (mock + prompt) + `SchemaMappingPolicy` + verificador de muestra (AC-05.7)~~ — FR-05 recortado (owner, 2026-12-01; §4 bis) | ~~3.5–4~~ |
 | `scripts/evaluate.py` + reporte Markdown; correr con `mock` y con un LLM real | 2 |
 | Test de reinicio (falla inyectada a mitad de job) + FR-21 si el tiempo alcanza | 1.5 |
 | Pruebas de performance (10k, 100k) y ajustes (chunk size, índices). **Time-box: 1.5 h**; se documentan los números reales aunque no se cumplan | 1.5 |
 | Propagación de `batchId`/`requestId` en MDC y headers entre ambos servicios (NFR-08; el formato JSON ya existe desde el Sprint 1) | 0.5 |
 
-**Entregables:** `drift-legacy-headers.csv` procesado; `reports/eval-*.md` publicados.
+**Entregables:** ~~`drift-legacy-headers.csv` procesado~~ (FR-05 recortado: termina `REJECTED`, limitación documentada en `02` FR-05); `reports/eval-*.md` publicados.
+
+<!-- owner, 2026-12-02 -->
+**Plan ajustado tras el punto de control del Sprint 6** (el sprint se dedica a evaluación y robustez). El test de reinicio ya existe desde el Sprint 2 (`IngestionJobTest.ac_04_4_aRestartAfterAFailedChunkResumesWithoutDuplicates`) y su hueco pasa a la casilla 42 de `08` §3.2. Estimación con +25 % salvo los *time-boxes*:
+
+| Tarea | h | +25 % |
+|---|---|---|
+| `scripts/evaluate.py` (AC-20.1, AC-20.2, AC-20.4) + reporte Markdown; corrida con `mock` | 3 | 3,75 |
+| Corrida de evaluación con LLM real (Haiku 5.5, decisión S5-16) con `LLM_MAX_OUTPUT_TOKENS=2048`; reporte en `reports/` | 1 | 1,25 |
+| Invariante `read = direct + autoCorrected + quarantined` por muestra: `dirty-10k` y `raw-natural-2k` por el job (`08` l.42) | 1 | 1,25 |
+| Pruebas de performance (10k, 100k). **Time-box: 1.5 h**; se documentan los números reales | 1.5 | 1,5 |
+| `batchId` y `requestId` en el MDC del job del pipeline (NFR-08, `08` l.55; `ai-service` y los headers ya existen) | 1 | 1,25 |
+| Cierre del sprint | 0.5 | 0,6 |
+| **Total** | **8** | **≈ 9,5** |
+
 
 ### Sprint 8 — Pulido y publicación (~8 h)
 
@@ -170,11 +184,11 @@ Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **n�
 
 Se recorta en este orden, **sin** tocar los Must:
 
-1. FR-22 (resolución de cuarentena)
-2. FR-21 (endpoint de reinicio) — se mantiene el test de idempotencia
+1. FR-22 (resolución de cuarentena) — **aplicado** (owner, 2026-11-12)
+2. FR-21 (endpoint de reinicio) — se mantiene el test de idempotencia — **aplicado** (owner, 2026-11-12)
 3. `AnthropicProvider` (queda solo `openai_compatible`, que cubre varios proveedores)
-4. FR-02 (JSON)
-5. FR-05 (schema drift) → se documenta como "siguiente paso" con el diseño ya escrito
+4. FR-02 (JSON) — **aplicado** (owner, 2026-12-01)
+5. FR-05 (schema drift) → se documenta como "siguiente paso" con el diseño ya escrito — **aplicado** (owner, 2026-12-01)
 6. FR-20 se reduce a un script mínimo con dos métricas: correcciones incorrectas y *recall* (AC-20.3 **no** se recorta: es Must y existe desde el Sprint 4)
 
 **Nunca se recorta:** política + verificadores (incluida la suite adversarial), degradación segura, invariante de conteo, reconciliación de arranque, métricas, FR-16 AC-16.2/16.3 y FR-03 (los usa la demo), Docker Compose de un comando, proveedor `mock`, CI, README.
@@ -188,7 +202,7 @@ Se lleva un registro simple de horas reales por sprint en `docs/CHANGELOG.md`.
 |---|---|---|
 | Fin del Sprint 2 | Horas acumuladas S1+S2 > 26 h, o `v0.2` sin etiquetar | Recortar ya FR-22 y el endpoint de FR-21 (se conserva el test de idempotencia). Anotar en CHANGELOG |
 | Fin del Sprint 4 (**crítico**) | `v0.4` sin etiquetar | La semana 5 se dedica a terminar el Sprint 4. Se recortan `AnthropicProvider` y FR-02; el Sprint 5 queda solo con `openai_compatible` |
-| Fin del Sprint 6 | `v0.6` sin etiquetar, o horas acumuladas > 60 h | FR-05 se recorta (queda el diseño documentado en `02` y `06` como "siguiente paso"); el Sprint 7 se dedica a evaluación y robustez |
+| Fin del Sprint 6 | `v0.6` sin etiquetar, o horas acumuladas > 60 h | FR-05 se recorta (queda el diseño documentado en `02` y `06` como "siguiente paso"); el Sprint 7 se dedica a evaluación y robustez. **Aplicado** (owner, 2026-12-01; ≈ 100 h acumuladas) |
 | Inicio del Sprint 8 | Cualquier Must pendiente | El Sprint 8 se dedica solo a Must + README; GIF y FR-22 fuera |
 
 **Regla para agentes de IA:** un agente **no** aplica recortes por su cuenta; si detecta que una tarea no cabe, lo informa con la estimación y el punto de control que aplicaría (`09` §4).

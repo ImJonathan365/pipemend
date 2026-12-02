@@ -1,0 +1,10 @@
+# Allow-list for the pipeline-service image, built from the repository root (FR-03, D298).
+# Everything is excluded first, so .env, .git and data/raw can never enter the build context.
+*
+!pipeline-service/gradlew
+!pipeline-service/settings.gradle.kts
+!pipeline-service/build.gradle.kts
+!pipeline-service/gradle/
+!pipeline-service/src/main/
+!data/samples/*.csv
+data/samples/*.labels.csv

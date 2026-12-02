@@ -83,7 +83,7 @@ source_row_number,defect_type,field,clean_value,dirty_value,expected_error_code,
 - Una fila puede tener varias entradas (defectos combinados), con **a lo sumo una por campo**. Las filas no listadas son limpias y se espera `DIRECT`.
 - `expected_outcome` es el mismo en todas las entradas de una fila (el resultado es por registro, todo o nada).
 - CSV con comillas RFC 4180 (los valores sucios pueden contener comas y espacios iniciales/finales, que deben preservarse).
-- `dirty-1k.json` se genera con su propio `dirty-1k.json.labels.csv` y **sin** `COLUMN_SHIFT` (no existe en JSON); `source_row_number` = índice en el array + 1 (AC-02.4).
+- `dirty-1k.json` se genera con su propio `dirty-1k.json.labels.csv` y **sin** `COLUMN_SHIFT` (no existe en JSON); `source_row_number` = índice en el array + 1 (AC-02.4). *Nota (owner, 2026-12-01):* FR-02 está recortado; `dirty-1k.json` no se genera.
 
 ## 4. Datasets alternativos / de fase 2
 
@@ -105,7 +105,7 @@ source_row_number,defect_type,field,clean_value,dirty_value,expected_error_code,
 | `data/samples/clean-1k.csv` | Sí | ~90 KB |
 | `data/samples/dirty-1k.csv` + `.labels.csv` | Sí | ~100 KB |
 | `data/samples/dirty-10k.csv` + `.labels.csv` | Sí | ~1 MB |
-| `data/samples/dirty-1k.json` + `.labels.csv` | Sí | ~200 KB |
+| ~~`data/samples/dirty-1k.json` + `.labels.csv`~~ (no se genera: FR-02 recortado, 2026-12-01) | — | — |
 | `data/samples/drift-legacy-headers.csv` | Sí | ~90 KB |
 | `data/samples/raw-natural-2k.csv` | Sí | ~180 KB |
 | `data/raw/*` (xlsx, csv completos, 100k) | No (`.gitignore`) | 40+ MB |

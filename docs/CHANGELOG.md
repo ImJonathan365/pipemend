@@ -2290,3 +2290,398 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   de Ollama en §9 y §9 marcada como verificada; y el cambio de la sección Status del README.md."
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/04-arquitectura.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 6 — Endpoint de métricas (2026-11-24)
+- Rama `feat/FR-15-metrics-summary`, la primera del plan del Sprint 6 (`07` l.136; FR-15, AC-15.1 a AC-15.6). Nuevo
+  `GET /api/v1/metrics/summary?batchId=&from=&to=` con la forma de `06` B.3, documentado en OpenAPI con su ejemplo,
+  el 400 y el 404 (D269).
+  - `06` B.3 recoge como viñetas las reglas de P1 a P5 que decidió el owner en el plan del sprint:
+    - el alcance, con `COMPLETED` sin `batchId` y cualquier estado con él;
+    - `RECEIVED` contado en `running`;
+    - la latencia sin `CACHE_HIT` ni `CIRCUIT_OPEN`;
+    - las tasas a 0 con `read = 0`;
+    - las claves siempre presentes;
+    - el 404 y el 400.
+
+    No cambia la forma de la respuesta ni hay códigos de error nuevos.
+  - Sin migraciones: los índices de V2 bastan. La medida del test de rendimiento (abajo) lo confirma.
+- Aprobación del owner (2026-11-24): "Apruebo la rama feat/FR-15-metrics-summary: GET /api/v1/metrics/summary según
+  06 B.3 con el alcance de P1 a P5, registros desde COUNT(*) y read desde read_count, ai.calls con SPENDS_BUDGET, una
+  transacción REPEATABLE READ de solo lectura, el cambio de BATCH_VIEW a SPENDS_BUDGET, los tests de coherencia con
+  lotes FAILED y RUNNING, el job real y el rendimiento con 100k registros, las inyecciones I1 a I8, y los cambios 🟠 en
+  docs/06 B.3 (solo las reglas de P1 a P5 como viñetas) y docs/CHANGELOG.md, con las decisiones D272 a D279."
+- Decisiones:
+  - D272: `loadedDirect`, `autoCorrected` y `quarantined` salen de `COUNT(*)` sobre `sales_transaction` y
+    `quarantine_record`, y `read`, de `read_count`, la única fuente que tiene (AC-15.4). | Reversible: sí
+    | Aprobado por: owner.
+  - D273: cada respuesta se calcula en una transacción `REPEATABLE READ` de solo lectura, una sola instantánea. Así
+    las sumas de `06` B.3 cuadran dentro de una misma respuesta aunque un lote esté guardando chunks entre una
+    consulta y otra.
+
+    No tiene test de concurrencia: para provocar un commit entre dos consultas haría falta intercalar hilos con
+    esperas, y el test sería frágil y lento. Se apoya en la garantía documentada de PostgreSQL (todas las consultas
+    de una transacción `REPEATABLE READ` ven la misma instantánea) y en que el método es el único punto de entrada
+    del endpoint. | Reversible: sí | Aprobado por: owner.
+  - D274: los filtros se combinan con AND; `batchId` incluye cualquier estado; un `batchId` inexistente da
+    `404 BATCH_NOT_FOUND`. | Reversible: sí | Aprobado por: owner.
+  - D275: las latencias van en milisegundos enteros (`Math.round`), el p95 con `percentile_cont(0.95)`, y ambas son
+    `null` si no hay llamadas elegibles. | Reversible: sí | Aprobado por: owner.
+  - D276: todas las claves de los mapas aparecen siempre, en el orden de su catálogo: los enum de severidad, motivo y
+    operación, y los campos de `SchemaDefinition`. | Reversible: sí | Aprobado por: owner.
+  - D277: `BATCH_VIEW` usa la constante `AiCallLogRepository.SPENDS_BUDGET` en lugar de su copia literal (D271).
+    | Reversible: sí | Aprobado por: owner.
+  - D278: los tests de coherencia siembran sus lotes en una ventana propia de 2001, porque el PostgreSQL de
+    Testcontainers es compartido por toda la suite. Los valores esperados se escriben a mano desde lo sembrado. Un
+    test aparte pasa un CSV por el job real y compara las métricas del lote con su detalle (B.2). | Reversible: sí
+    | Aprobado por: owner.
+  - D279: AC-15.5 siembra 100 000 registros con `generate_series` una vez por clase, hace `ANALYZE` (lo que
+    autovacuum hace solo tras una carga) y los borra al terminar. Mide la mediana de 3 llamadas, tras un
+    calentamiento, para el alcance global, una ventana y un lote. | Reversible: sí | Aprobado por: owner.
+- Medida de AC-15.5 en local, con 100 000 registros: alcance global 38 ms, ventana 36 ms, un lote 46 ms; el umbral es
+  1 s. El test añade unos 3 s a la suite completa, porque el contexto de Spring ya está en caché.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.3, solo
+  viñetas nuevas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Documentación OpenAPI (2026-11-29)
+- Rama `feat/FR-18-openapi`, la segunda del plan del Sprint 6 (`07` l.140, la parte de FR-18; AC-18.1 a AC-18.4).
+  Descripciones, ejemplos de request y de response y errores documentados con ejemplo en todos los endpoints de los
+  dos servicios.
+  - `ai-service`:
+    - `/v1/triage` lleva un ejemplo de request, otro de 200 y uno por cada código de A.5, con los textos que escribe
+      `app/api/errors.py`;
+    - `/health` y `/v1/info` llevan su ejemplo de 200;
+    - los ejemplos usan el mock (`mock`, `mock-rules-v1`), nunca un modelo real.
+  - `pipeline-service`:
+    - `POST /ingestions` documenta 202, 400, 409, 413, 415 y 500, con ejemplos de `06` B.1;
+    - `GET /ingestions/{id}` y `GET /ingestions` documentan 200, 400 y 404, con ejemplos de B.2 y B.2 bis;
+    - `GET /metrics/summary` gana el ejemplo de 404 que le faltaba.
+  - `contracts/ai-service.openapi.json` se regenera. Solo cambia `paths`. Medido:
+    - `components` es idéntico antes y después;
+    - `paths` es igual quitando `description`, `summary`, `example` y `examples`.
+
+    No cambia ningún esquema.
+- Aprobación del owner (2026-11-29): "Apruebo la rama feat/FR-18-openapi: ejemplos y descripciones a nivel de path en
+  los dos servicios (triage, health e info en ai-service; ingestions en pipeline-service), los ejemplos de triage como
+  copias sincronizadas con contracts/fixtures, springdoc.show-actuator activado, los tests de documentación de cada
+  servicio, las inyecciones I1 a I5, y los cambios 🟠 en contracts/ai-service.openapi.json (solo paths: descripciones
+  y ejemplos; components sin cambios) y docs/CHANGELOG.md, con las decisiones D280 a D283." Con dos notas del owner:
+  - ningún nombre de modelo real en los ejemplos, con un test e inyección I6;
+  - `/actuator/health` documentado como el resto (AC-18.3).
+- Decisiones:
+  - D280: los ejemplos van solo en `paths`, nunca en los modelos, así que `components/schemas` no cambia y
+    `OpenApiShape`, que valida contra él en los tests del pipeline, sigue igual. Un test exige que `components` no
+    tenga `example` ni `examples`. | Reversible: sí | Aprobado por: owner.
+  - D281: los ejemplos de triage son copias de `contracts/fixtures/` (la imagen no incluye `contracts/`). Un test
+    exige que los ejemplos **servidos** sean iguales a las fixtures, `null` incluidos.
+
+    Hallazgo: FastAPI genera la spec con `exclude_none` y borraba los `null` de los ejemplos. El ejemplo de 200
+    perdía campos obligatorios como `suggestedHumanAction` y no validaba contra `TriageResponse`. `create_app`
+    envuelve `app.openapi` para devolver los dos ejemplos de triage tal cual (`with_null_examples`); son los únicos
+    con `null`. El archivo exportado sigue siendo exactamente lo que sirve `/openapi.json`. | Reversible: sí
+    | Aprobado por: owner.
+  - D282: `springdoc.show-actuator: true`. `/actuator/health`, que está en la tabla de la Parte B, recibe en un
+    `OpenApiCustomizer` su descripción y ejemplos de 200 (`UP`) y 503 (`DOWN`). `/actuator/info` y
+    `/actuator/metrics` quedan con la documentación genérica de springdoc. La rama de NFR-09 actualizará el ejemplo
+    de health cuando añada el indicador de IA. | Reversible: sí | Aprobado por: owner.
+  - D283: un test de documentación por servicio (`test_openapi_docs.py` y `OpenApiDocumentationTest`). Exige
+    descripción, un ejemplo en cada respuesta declarada y, en el pipeline, que cada ejemplo sea un objeto JSON y que
+    ningún contenido quede como `*/*`. Obliga a las ramas siguientes (D269). | Reversible: sí | Aprobado por: owner.
+- `app/api/examples.py` lleva un `# ruff: noqa: E501` de archivo: los textos de las fixtures se copian literalmente
+  y no se pueden partir.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `contracts/ai-service.openapi.json` (solo
+  `paths`), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Observabilidad (2026-11-29)
+- Rama `feat/NFR-09-observability`, la tercera del plan del Sprint 6 (`07` l.140, la parte de NFR-09). Los cuatro
+  medidores de `03` NFR-09 con el registro por defecto de Spring Boot (`/actuator/metrics`) y el indicador de salud
+  de la IA. Sin Prometheus, sin Grafana, sin dependencias nuevas y sin stubs (X-01..X-17).
+  - `pipemend.records.processed{outcome=direct|auto_corrected|quarantined}` y `pipemend.quarantine{reason=...}`.
+  - `pipemend.ai.triage.latency{outcome=success|error|cache_hit}`. El tag `error` incluye `CIRCUIT_OPEN`, con
+    latencias de casi 0 ms, porque NFR-09 solo admite esos tres valores. Lo mismo vale para `TIMEOUT`,
+    `UNAVAILABLE`, `INVALID_RESPONSE` y `HTTP_ERROR`.
+  - `pipemend.batch.duration`.
+  - El componente `aiService` de `/actuator/health`.
+  - `03` NFR-09 recoge P8 en una frase: el indicador informa `UNKNOWN` y nunca `DOWN`.
+- Aprobación del owner (2026-11-29): "Apruebo la rama feat/NFR-09-observability: los cuatro medidores de NFR-09 con el
+  registro por defecto de Spring Boot (contadores de registros y cuarentena incrementados en afterCommit desde un
+  ItemWriteListener, latencia de IA en AiCallLogRepository.save, duración del lote en BatchStatusListener), el
+  AiServiceHealthIndicator que informa UNKNOWN y nunca DOWN, con timeouts de 1 s, el ejemplo de /actuator/health con
+  aiService, los tests de commit y rollback, del job real y de P8, la aserción nueva en OpenApiDocumentationTest, las
+  inyecciones I1 a I6, y los cambios 🟠 en docs/03 NFR-09 (una frase con P8) y docs/CHANGELOG.md, con las decisiones
+  D284 a D288." Con tres precisiones del owner:
+  - el timer registra el `latency_ms` de la fila, con test de la suma e inyección I7;
+  - la nota de `CIRCUIT_OPEN`, arriba;
+  - el indicador no muestra mensajes de excepción ni cuerpos.
+- Decisiones:
+  - D284: los contadores de registros y de cuarentena están en `RecordMetricsListener`, un `ItemWriteListener` del
+    paso de chunks. Su `afterWrite` todavía corre dentro de la transacción del chunk y registra una
+    `TransactionSynchronization` que solo incrementa en `afterCommit`: un chunk que hace rollback no cuenta nada.
+    `ProcessedRecordWriter` no cambia. | Reversible: sí | Aprobado por: owner.
+  - D285: el timer de latencia se registra en `AiCallLogRepository.save`, después de escribir la fila, con su
+    `latency_ms`: la latencia de la llamada, no lo que tarda el insert. Es el único punto por el que pasan todas las
+    llamadas lógicas, en su propia transacción, así que el timer cuenta lo mismo que `ai_call_log`. El constructor de
+    `HttpAiTriageClient`, que construyen 6 tests, no cambia. | Reversible: sí | Aprobado por: owner.
+  - D286: `pipemend.batch.duration` se registra en `BatchStatusListener.afterJob`, desde el `startTime` del job, para
+    todo job que termina (`COMPLETED` o `FAILED`) y sin tags. | Reversible: sí | Aprobado por: owner.
+  - D287: `AiServiceHealthIndicator` (`aiService`):
+    - hace `GET /health` a `ai-service` con 1 s de conexión y 1 s de lectura, por debajo de los 3 s de timeout del
+      healthcheck de compose;
+    - `ok` da `UP`; `degraded`, una respuesta de error, un estado desconocido o una IA inaccesible dan `UNKNOWN`;
+      nunca `DOWN`;
+    - en los detalles solo van `status` (`ok`, `degraded` o `unexpected answer`), `provider` o un `reason` fijo, sin
+      mensajes de excepción ni cuerpos;
+    - solo se consulta cuando alguien pide `/actuator/health`, así que no bloquea el arranque.
+    - el bean se llama `aiServiceHealthIndicator` y Boot le quita el sufijo, así que el componente se llama
+      `aiService`. Un nombre explícito `aiService` chocaba con el bean del contenedor de AC-20.3, que dejaba de
+      arrancar; se vio en la primera corrida completa y se corrigió sin tocar el test.
+
+    El ejemplo de OpenAPI de `/actuator/health` gana `aiService` y un segundo ejemplo de 200, con la IA caída y el
+    pipeline `UP`. | Reversible: sí | Aprobado por: owner.
+  - D288: las métricas viven en memoria, en el registro por defecto de Boot, y se reinician al reiniciar el servicio.
+    La fuente de verdad de las cifras sigue siendo FR-15 (AC-15.4). | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest` (de la rama de FR-18): una aserción más, que los ejemplos de 200 de
+    `/actuator/health` incluyan `aiService` en `UP` y en `UNKNOWN`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/03-requisitos-no-funcionales.md`
+  (NFR-09, una frase), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Detalle de cuarentena (2026-11-29)
+- Rama `feat/FR-16-quarantine-detail`, la primera de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.2). Nuevo
+  `GET /api/v1/quarantine/{id}` con la forma de `06` B.4, documentado en OpenAPI con su 200, su 400 y su 404.
+  - `06` B.4 recoge dos viñetas: las columnas `jsonb` se devuelven tal como están guardadas, y los errores.
+  - `404 QUARANTINE_NOT_FOUND` es un código nuevo, del endpoint nuevo; no cambia ningún código existente.
+- Aprobación del owner (2026-11-29): "Apruebo FR-16 en tres PRs (D289): 4a feat/FR-16-quarantine-detail (AC-16.2 con
+  404 QUARANTINE_NOT_FOUND), 4b feat/FR-16-corrections (AC-16.3) y 4c feat/FR-16-quarantine-list (AC-16.1), con el
+  elemento y el orden de P6, los filtros de P7, el 404 BATCH_NOT_FOUND para un batchId inexistente en las listas,
+  PageResponse compartido, las listas sobre lotes de cualquier estado, los tests e inyecciones del plan, la ampliación
+  de la lista de operaciones en OpenApiDocumentationTest, y los cambios 🟠 en docs/06 B.4 y B.5 y docs/CHANGELOG.md,
+  con las decisiones D289 a D297." Con cuatro precisiones del owner: cada PR trae su informe, su entrada aquí y solo
+  los cambios de `06` que entrega; un test de `confidence` 1.000 y 0.000 en 4b; parar si un test de FR-14 tuviera que
+  cambiar por D296; parar si un PR pasa de ~400 líneas fuera de tests.
+- Decisiones:
+  - D289: FR-16 en tres PRs del mismo FR, en este orden: 4a (AC-16.2), 4b (AC-16.3) y 4c (AC-16.1). Primero lo que
+    no se recorta (`07` l.180); en uno solo serían unas 620 líneas fuera de tests, por encima de `09` l.87.
+    | Reversible: sí | Aprobado por: owner.
+  - D293: en `GET /api/v1/quarantine/{id}`, un `id` que no es un número da `400 INVALID_PARAMETER` y uno que no
+    existe, incluidos 0 y los negativos, `404 QUARANTINE_NOT_FOUND`. | Reversible: sí | Aprobado por: owner.
+  - D294: las columnas `jsonb` se devuelven como árbol JSON tal como están guardadas, y `null` si la columna es nula.
+    `rawPayload` sale sin redactar, como dice `05` §3.3. | Reversible: sí | Aprobado por: owner.
+  - D290 a D292 y D295 a D297 entran con 4b y 4c.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine/{id}`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
+  viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Aislamiento de ObservabilityJobTest (2026-11-29)
+- Rama `fix/NFR-09-observability-test-isolation`. `ObservabilityJobTest` (de la rama de NFR-09) esperaba a que no
+  quedara ningún lote `RECEIVED` o `RUNNING` en la base compartida. Otros tests (por ejemplo
+  `MetricsSummaryEndpointTest`) siembran lotes `RUNNING` que ningún job termina, así que fallaba por timeout cuando
+  corría después de ellos. El orden de las clases cambia entre corridas, y el CI de `dev` salió verde por suerte.
+  - Ahora tiene su propio contexto de Spring (una propiedad propia en `@SpringBootTest`, que nada lee), con su propio
+    registro de métricas, y espera a que no haya ninguna ejecución de `ingestionJob` en curso, no a filas de
+    `ingestion_batch`. Espera lo mismo antes de la foto final, porque la fecha de fin del job se escribe después de
+    `afterJob`, que registra la duración.
+  - La reconciliación de arranque del contexto nuevo lanza los lotes `RECEIVED` que dejaron otros tests, y esos
+    jobs escriben en el registro nuevo (D286). Sus ejecuciones existen desde que la reconciliación termina, antes de
+    que corra el test, así que la foto inicial espera a que acaben. Los lotes `RUNNING` sembrados no tienen
+    ejecución y no entran en la condición.
+  - Las aserciones no cambian: deltas exactos, incluido `batches = 1`. No cambia código de producción.
+- Aprobación del owner (2026-11-29): "Apruebo la rama fix/NFR-09-observability-test-isolation desde dev: cambiar el
+  test existente ObservabilityJobTest para que tenga su propio contexto de Spring (una propiedad propia en
+  @SpringBootTest), con su propio registro de métricas, y sustituir la espera global sobre ingestion_batch, sin
+  debilitar ninguna aserción, con una entrada en docs/CHANGELOG.md."
+- Tests existentes que cambian:
+  - `ObservabilityJobTest`: su contexto y sus esperas; las aserciones quedan iguales.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Lista de correcciones (2026-11-29)
+- Rama `feat/FR-16-corrections`, el segundo de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.3). Nuevo
+  `GET /api/v1/corrections?batchId=&field=&operation=&page=&size=` con elementos de la forma de `06` B.5,
+  documentado en OpenAPI con su 200, su 400 y su 404.
+  - `06` B.5 recoge tres viñetas: la lista y su orden, los filtros y sus errores, y `confidence` sin ceros finales.
+  - No hay códigos nuevos: usa `INVALID_PARAMETER` y `BATCH_NOT_FOUND`.
+- Aprobación del owner (2026-11-29): la frase de FR-16 de la entrada "Detalle de cuarentena", con sus cuatro
+  precisiones.
+- Decisiones:
+  - D290: la lista de correcciones se ordena por `id` ascendente (P6). | Reversible: sí | Aprobado por: owner.
+  - D291: `field` se valida contra los campos canónicos del `SchemaDefinition` cargado, no contra una lista escrita
+    a mano, y `operation` contra las 6 operaciones; se distinguen mayúsculas, y otro valor da
+    `400 INVALID_PARAMETER` (P7). | Reversible: sí | Aprobado por: owner.
+  - D292: un `batchId` que no existe da `404 BATCH_NOT_FOUND`, como en B.3, no una página vacía.
+    | Reversible: sí | Aprobado por: owner.
+  - D295: `confidence` (`numeric(4,3)`) se escribe sin ceros finales (`stripTrailingZeros`): `0.97`, `1` y `0`, sin
+    notación científica, con test de 1.000 y 0.000. | Reversible: sí | Aprobado por: owner.
+  - D296: la comprobación de `page` y `size` y el cálculo de `totalPages` pasan a `PageResponse` y los comparten la
+    lista de lotes y la de correcciones. Ningún test de FR-14 cambia. | Reversible: sí | Aprobado por: owner.
+  - D297: la lista incluye correcciones de lotes en cualquier estado; el alcance de solo `COMPLETED` de B.3 es para
+    los agregados. | Reversible: sí | Aprobado por: owner.
+  - `salesTransactionId` sale de un `JOIN` por `(batch_id, source_row_number)` (`05` §3.4).
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/corrections`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.5, tres
+  viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Lista de cuarentena (2026-11-29)
+- Rama `feat/FR-16-quarantine-list`, el último de los tres PRs de FR-16 (`07` l.136; FR-16, AC-16.1). Nuevo
+  `GET /api/v1/quarantine?batchId=&severity=&reason=&status=&page=&size=`, documentado en OpenAPI con su 200, su 400
+  y su 404.
+  - `06` B.4 recoge dos viñetas: el elemento, el alcance y el orden de la lista, y los filtros con sus errores.
+  - No hay códigos nuevos: usa `INVALID_PARAMETER` y `BATCH_NOT_FOUND`.
+- Aprobación del owner (2026-11-29): la frase de FR-16 de la entrada "Detalle de cuarentena", con sus cuatro
+  precisiones.
+- Decisiones:
+  - D290: el elemento lleva `id`, `batchId`, `sourceRowNumber`, `status`, `quarantineReason`, `maxSeverity`,
+    `summary` y `createdAt`, sin las columnas `jsonb`, y la lista se ordena por `id` ascendente (P6).
+    | Reversible: sí | Aprobado por: owner.
+  - D291: `severity`, `reason` y `status` se validan contra sus valores (las severidades y los motivos salen de los
+    enums del código, `UNCLASSIFIED` = `max_severity IS NULL`); se distinguen mayúsculas, y otro valor da
+    `400 INVALID_PARAMETER` (P7). | Reversible: sí | Aprobado por: owner.
+  - D292: un `batchId` que no existe da `404 BATCH_NOT_FOUND`, como en B.3. | Reversible: sí | Aprobado por: owner.
+  - D296: la paginación usa `PageResponse.check` y `PageResponse.of`, como las otras dos listas.
+    | Reversible: sí | Aprobado por: owner.
+  - D297: la lista incluye registros de lotes en cualquier estado. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/quarantine`.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/06-contrato-api.md` (B.4, dos
+  viñetas), 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 6 — Muestras empaquetadas (2026-11-29)
+- Rama `feat/FR-03-samples` (`07` l.136; FR-03, AC-03.1 a AC-03.4). Nuevos `GET /api/v1/ingestions/samples` y
+  `POST /api/v1/ingestions/samples/{sampleName}`, que reutiliza `IngestionService` tal cual, documentados en OpenAPI.
+  - `06` recoge la nueva sección B.6: la forma del listado (P11), el nombre exacto y `404 SAMPLE_NOT_FOUND`.
+  - `SAMPLE_NOT_FOUND` es un código de un endpoint nuevo; no cambia nada de lo existente.
+  - P10 opción (a): la imagen de `pipeline-service` se construye desde la raíz del repo y lleva las muestras en
+    `/app/samples`. El `.dockerignore` raíz es una lista de permitidos y se borra `pipeline-service/.dockerignore`.
+  - AC-03.3 queda parcial: `dirty-1k.json` llega con FR-19, si entra.
+  - `scripts/demo.sh` y su manejo del `409` (AC-03.4) quedan para su tarea (`07` l.161).
+- Aprobación del owner (2026-11-29): "Apruebo la rama 5 feat/FR-03-samples (AC-03.1 a AC-03.4): GET
+  /api/v1/ingestions/samples con la forma de P11 y POST /api/v1/ingestions/samples/{sampleName} reutilizando
+  IngestionService, con 404 SAMPLE_NOT_FOUND documentado en docs/06 B.6; P10 opción (a) con el contexto de build en la
+  raíz, el cambio 🟠 del build de pipeline-service en docker-compose.yml, el Dockerfile del pipeline, el .dockerignore
+  raíz como lista de permitidos y el borrado de pipeline-service/.dockerignore; las etiquetas fuera de la imagen; el
+  test DockerBuildContextTest de que .env no entra en la imagen con sus inyecciones; la ampliación de la lista de
+  operaciones en OpenApiDocumentationTest; los cambios 🟠 en docs/06 y docs/CHANGELOG.md; con las decisiones D298 a
+  D304." Precisiones: un WARN al arrancar si falta el directorio de muestras, y la verificación obligatoria con el
+  build real y una prueba de humo.
+- Aprobación del owner (2026-11-29): "Apruebo cambiar en OpenApiDocumentationTest.assertDocumented la comprobación de
+  que cada ejemplo es un objeto JSON para que acepte también un array no vacío cuyos elementos sean todos objetos,
+  para el listado de muestras de P11 en feat/FR-03-samples."
+- Decisiones:
+  - D298: contexto de build en la raíz, `.dockerignore` raíz como lista de permitidos, sin
+    `pipeline-service/.dockerignore`. | Reversible: sí | Aprobado por: owner.
+  - D299: los `*.labels.csv` no entran en la imagen y el listado también los filtra. | Reversible: sí | Aprobado por:
+    owner.
+  - D300: el listado es un array sin paginar, ordenado por `name` (el nombre del archivo con su extensión).
+    | Reversible: sí | Aprobado por: owner.
+  - D301: `sampleName` se compara exactamente con el listado; nunca se construye una ruta con lo que llega.
+    | Reversible: sí | Aprobado por: owner.
+  - D302: el directorio es `pipemend.samples-dir` (`/app/samples`) en `application.yml`; si no existe, el listado sale
+    vacío, el arranque no falla y se registra un WARN. | Reversible: sí | Aprobado por: owner.
+  - D303: hasta FR-02 solo se listan archivos `.csv`. | Reversible: sí | Aprobado por: owner.
+  - D304: `DockerBuildContextTest` exporta con `docker build --output` desde `FROM scratch` un contexto ficticio con
+    el `.dockerignore` real; el `.env` del repo nunca entra en juego. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian:
+  - `OpenApiDocumentationTest`: la lista de operaciones exigidas gana `get /api/v1/ingestions/samples` y
+    `post /api/v1/ingestions/samples/{sampleName}`; `assertDocumented` acepta como ejemplo un objeto o un array no
+    vacío de objetos, con su comentario ajustado. Inyección I7 en tres variantes (texto mal formado, array vacío,
+    array con un elemento que no es objeto): las tres hacen fallar
+    `ac_18_3_everyOperationOfTheApiHasADescriptionAndAnExamplePerResponse`.
+- Cambio de configuración de test (aprobación del owner, 2026-11-29: "Apruebo cambiar PostgresTestConfiguration
+  para que registre pipemend.samples-dir como directorio temporal por contexto, como pipemend.inbox-dir, y que
+  SamplesEndpointTest use ese directorio sin un contexto de Spring propio, y además subir max_connections del
+  contenedor de test a 200 con withCommand, en feat/FR-03-samples."):
+  - Causa medida: con un contexto de Spring más (el primer `SamplesEndpointTest`), el PostgreSQL compartido de los
+    tests respondió `FATAL: sorry, too many clients already` (SQL state 53300) en 3 de 13 suites completas, y
+    `MigrationTest` cayó por ello. Cada contexto en caché mantiene su pool de 10 conexiones contra un solo contenedor.
+  - `PostgresTestConfiguration` registra `pipemend.samples-dir` como directorio temporal por contexto, como
+    `pipemend.inbox-dir`, y el contenedor arranca con `max_connections=200` (conserva el `fsync=off` por defecto del
+    módulo). `SamplesEndpointTest` ya no crea un contexto propio.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docker-compose.yml` (el `build` de
+  `pipeline-service`), 🟠 `docs/06-contrato-api.md` (B.6), 🟠 `docs/CHANGELOG.md`. `data/samples/**` no cambia: solo se
+  copia a la imagen.
+
+## Sprint 6 — Cierre (2026-12-02)
+- Hecho (`07` §6): las siete ramas del plan y un fix, todas mergeadas en `dev`.
+  - #68 `GET /api/v1/metrics/summary` (FR-15); #69 documentación OpenAPI (FR-18); #70 medidores de NFR-09 e
+    indicador de salud de `ai-service`; #71 detalle de cuarentena (FR-16); #72 aislamiento de `ObservabilityJobTest`
+    (NFR-09); #73 lista de correcciones (FR-16); #74 lista de cuarentena (FR-16); #75 muestras empaquetadas (FR-03).
+- `v0.6` **no** es el "MVP completo (todos los Must)" de `07` §2 (corregido en `07` l.38 y l.42; el MVP completo pasa a
+  ser `v0.7`): NFR-08 (Must) sigue pendiente en lo que toca al MDC
+  del job del pipeline (`batchId` y `requestId` por llamada a la IA), que el plan del Sprint 7 recoge. `ai-service` y
+  los headers `X-Request-Id`/`X-Batch-Id` ya existen.
+- Recortado:
+  - FR-02. Decisión del owner (2026-12-01): "Recorto FR-02 (lector JSON) según la línea de recorte de docs/07 §4:
+    queda documentado como siguiente paso, y AC-03.3 queda sin dirty-1k.json."
+  - FR-05. Decisión del owner (2026-12-01): "Aplico el punto de control de docs/07 §4 bis (más de 60 h acumuladas):
+    recorto FR-05; su diseño queda en docs/02 y docs/06 como siguiente paso, y el Sprint 7 se dedica a evaluación y
+    robustez."
+  - Marcados también en `02` y `07` §4 los recortes de FR-22 y del endpoint de FR-21, con su fecha original
+    (2026-11-12, "Sprint 4 — Registro de horas y punto de control del Sprint 2").
+- Decisiones nuevas que piden ADR: ninguna. Recortar un Should siguiendo `07` §4 no cambia la arquitectura.
+- Horas reales (mismo método que los cierres anteriores: días con actividad en git desde el cierre del Sprint 5 ×
+  2,5 h): 3 días (28, 29 y 30 de noviembre), ≈ 7,5 h, frente a las 8–10 h de `07` l.22. El 29 probablemente se queda
+  corto: tuvo siete merges en unas 20 h de reloj. Acumulado S1-S6: ≈ 100 h.
+- Punto de control del fin del Sprint 6 (`07` l.191, "horas acumuladas > 60 h"): **aplicado**. FR-05 recortado con su
+  diseño en `02` y `06`; el Sprint 7 se dedica a evaluación y robustez, con el plan ajustado en `07` §3.
+- Limitación medida (2026-12-01, imagen real en un stack aparte con `.env.example` y proveedor mock), al ingerir
+  `drift-legacy-headers.csv` sin FR-05:
+  - `POST /api/v1/ingestions/samples/drift-legacy-headers.csv` → `202`; el lote termina `REJECTED` con
+    `SCHEMA_DRIFT_UNRESOLVED` en ≈ 130 ms;
+  - `read 1000` (lo cuenta `intakeStep`), `direct`, `autoCorrected` y `quarantined` en 0; 0 filas en
+    `sales_transaction`, `quarantine_record` y `ai_call_log`; `schemaMapping` nulo;
+  - `schemaDriftReport` con `reason` ("The headers are not identical to the expected ones (AC-05.1)"),
+    `expectedHeaders` y `receivedHeaders` (`InvoiceNo`, `UnitPrice` y `CustomerID` en lugar de `Invoice`, `Price` y
+    `Customer ID`);
+  - reenviarlo da `202` y otro lote `REJECTED` (AC-04.3b), nunca `409`;
+  - `GET /api/v1/metrics/summary` lo cuenta en `batches.rejected`; sin `batchId` sus registros no suman, porque solo
+    cuentan los lotes `COMPLETED`;
+  - el log de Spring Batch dice `COMPLETED` a nivel INFO para el job, aunque el lote quede `REJECTED`.
+  - Queda en la nota de FR-05 de `02`; el README la recoge en el Sprint 8 (`08` l.36).
+- AC-03.3 queda sin `dirty-1k.json`; sustituye la nota "llega con FR-19, si entra" de la entrada de las muestras.
+- Pendientes que el recorte deja obsoletos (vuelven si FR-05 se implementa):
+  - AC-08.8 en `/v1/schema-drift/analyze` con el mismo contador diario de `app.state` (entrada "Tope diario de
+    llamadas al LLM").
+  - NFR-15 en `sampleRows` reutilizando `RecordRedaction` (entrada "Redacción de lo que viaja a la IA").
+  - El comentario de `ai-service/app/main.py:87` ("when it exists (Sprint 7)") no se toca: sigue siendo condicional.
+  - No se elimina nada de lo que ya existe para FR-05 (`PROMPT_VERSION_SCHEMA`, `promptVersions.schemaDrift` de
+    `/v1/info`, `RENAME_COLUMN`, el valor `SCHEMA_DRIFT` de `ai_call_log.endpoint`, `schema_drift_report`): quitarlo
+    cambiaría el contrato o pediría una migración.
+- Pendientes vigentes, que se arreglan solo si una rama toca esos archivos:
+  - `AiServiceHealthIndicator`: un `200` con el cuerpo vacío escapa del `catch` (nota del owner del 2026-11-29).
+  - El reflow del javadoc de `RecordProcessor` l.31, que pasa de 120 columnas.
+- Decisión del owner (2026-12-02): "Apruebo docs/sprint-6-close: la entrada "Sprint 6 — Cierre" en docs/CHANGELOG.md
+  con las ramas #68 a #75, el recorte de FR-02 y de FR-05 con mis dos frases, horas reales de 3 días (28, 29 y 30 de
+  noviembre) ≈ 7,5 h con la nota de que el 29 probablemente se queda corto y acumulado ≈ 100 h, el punto de control de
+  07 l.191 aplicado, la limitación medida de drift-legacy-headers.csv y los pendientes obsoletos; las marcas de recorte
+  en docs/02 (FR-02, FR-05, AC-01.2, AC-03.3 y SCHEMA_DRIFT_UNRESOLVED) sin borrar el diseño; las notas en docs/06
+  (tabla de la Parte B, A.2 y B.6), docs/04 (schemaCheckStep) y docs/10 (dirty-1k.json); el plan ajustado del Sprint 7
+  en docs/07 con las marcas de §2, §3, §4 y §4 bis; y el cambio de la sección Status del README.md; con las decisiones
+  D305 a D313." D306 aceptada: también FR-22 y el endpoint de FR-21, con su fecha original y la cita del CHANGELOG.
+- Decisión del owner (2026-12-02): "Apruebo además en docs/sprint-6-close corregir en docs/07 la fila 6 de §2 (l.38) y
+  la precisión de l.42 para que no digan que v0.6 es el "MVP completo (todos los Must)": NFR-08 (MDC del job) queda
+  para el Sprint 7, así que el MVP completo pasa a ser v0.7." La corrección se añade con `<!-- owner, 2026-12-02 -->`
+  sin tachar ni borrar el texto de R-31.
+- Decisiones:
+  - D305: la marca de recorte en `02` conserva la prioridad, pone "recortado (fecha)" en la columna Sprint y una nota
+    bajo el título; los AC se conservan como diseño. No se usa `DEPRECATED` (`02` §0 lo reserva para lo eliminado).
+    | Reversible: sí | Aprobado por: owner.
+  - D306: FR-22 y el endpoint de FR-21 se marcan igual, con su fecha del 2026-11-12. | Reversible: sí | Aprobado por:
+    owner.
+  - D307: la limitación de drift se documenta con los valores medidos en `02` FR-05 y aquí; el README, en el Sprint 8.
+    | Reversible: sí | Aprobado por: owner.
+  - D308: los pendientes obsoletos se registran aquí sin editar entradas antiguas, y el código no cambia.
+    | Reversible: sí | Aprobado por: owner.
+  - D309: no se elimina nada de lo que existe para FR-05. | Reversible: sí | Aprobado por: owner.
+  - D310: notas de recorte también en `04` (`schemaCheckStep`) y `10` (`dirty-1k.json`); `08` l.82 ya es condicional.
+    | Reversible: sí | Aprobado por: owner.
+  - D311: el test de reinicio del Sprint 7 ya existe desde el Sprint 2; su hueco pasa a la casilla 42 de `08`.
+    | Reversible: sí | Aprobado por: owner.
+  - D312: la sección Status del README pasa a Sprint 6 de 8 (`v0.6`), sin afirmar "todos los Must". | Reversible: sí
+    | Aprobado por: owner.
+  - D313: las horas se cuentan por fecha de commit (28, 29 y 30 de noviembre). | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/02-requisitos-funcionales.md`, 🟠 `docs/04-arquitectura.md`, 🟠 `docs/06-contrato-api.md`, 🟠
+  `docs/07-plan-de-sprints.md`, 🟠 `docs/10-datasets.md`. `README.md` (sección Status), nombrado en la frase.

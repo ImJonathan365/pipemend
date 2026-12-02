@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 
 from app import __version__
+from app.api.examples import HEALTH, INFO
 from app.config import Settings, get_settings
 from app.domain.contracts import ContractModel
 
@@ -43,7 +44,11 @@ class InfoResponse(ContractModel):
     limits: LimitsInfo
 
 
-@router.get("/health", summary="Liveness and provider status")
+@router.get(
+    "/health",
+    summary="Liveness and provider status",
+    responses={200: {"content": {"application/json": {"example": HEALTH}}}},
+)
 def health(settings: SettingsDep) -> HealthResponse:
     """Always HTTP 200 while the process is alive.
 
@@ -58,7 +63,11 @@ def health(settings: SettingsDep) -> HealthResponse:
     )
 
 
-@router.get("/v1/info", summary="Active provider, model and prompt versions")
+@router.get(
+    "/v1/info",
+    summary="Active provider, model and prompt versions",
+    responses={200: {"content": {"application/json": {"example": INFO}}}},
+)
 def info(settings: SettingsDep, request: Request) -> InfoResponse:
     """AC-17.5. Never exposes the API key, only whether a provider is configured."""
     return InfoResponse(

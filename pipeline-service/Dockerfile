@@ -1,12 +1,13 @@
+# The build context is the repository root (docker-compose.yml); the root .dockerignore lists what may enter.
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 
 # Build scripts first: this layer stays cached while only sources change.
-COPY gradlew settings.gradle.kts build.gradle.kts ./
-COPY gradle/ gradle/
+COPY pipeline-service/gradlew pipeline-service/settings.gradle.kts pipeline-service/build.gradle.kts ./
+COPY pipeline-service/gradle/ gradle/
 RUN ./gradlew --no-daemon --version
 
-COPY src/ src/
+COPY pipeline-service/src/main/ src/main/
 # bootJar does not depend on the test task, so nothing is being skipped here: tests run through
 # ./gradlew test and in CI, never inside the image build (Testcontainers would need a daemon).
 RUN ./gradlew --no-daemon clean bootJar && cp build/libs/*.jar /workspace/app.jar
@@ -24,6 +25,8 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /workspace/app.jar /app/app.jar
+# FR-03: the packaged samples, without their ground truth (D299).
+COPY --chown=10001:10001 data/samples/ /app/samples/
 
 # Uploaded source files live here and are never modified (AC-01.6); compose mounts a volume.
 RUN mkdir -p /data/inbox && chown -R 10001:10001 /data

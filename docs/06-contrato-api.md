@@ -257,6 +257,8 @@ Ejemplo de violación que requiere humano:
 
 ## A.2 `POST /v1/schema-drift/analyze`
 
+> **No implementado:** FR-05 se recortó el 2026-12-01 (`02` FR-05). Esta sección se conserva como diseño del siguiente paso. <!-- owner, 2026-12-01 -->
+
 ### Request — `SchemaDriftRequest`
 
 ```json
@@ -372,16 +374,16 @@ Base URL: `http://localhost:8080`. Swagger UI: `/swagger-ui.html`.
 
 | Método | Ruta | FR | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/ingestions` | FR-01, FR-02, FR-04 | Carga de archivo (multipart `file`) |
+| `POST` | `/api/v1/ingestions` | FR-01, FR-04 (FR-02 recortado) | Carga de archivo (multipart `file`) |
 | `GET` | `/api/v1/ingestions` | FR-14 | Lista paginada de lotes (`status`, `page`, `size`) |
 | `GET` | `/api/v1/ingestions/{batchId}` | FR-14 | Detalle y contadores de un lote |
 | `GET` | `/api/v1/ingestions/samples` | FR-03 | Lista de muestras disponibles |
 | `POST` | `/api/v1/ingestions/samples/{sampleName}` | FR-03 | Ejecuta una muestra |
-| `POST` | `/api/v1/ingestions/{batchId}/restart` | FR-21 | Reinicia lote `FAILED` (Could) |
+| `POST` | `/api/v1/ingestions/{batchId}/restart` | FR-21 | Reinicia lote `FAILED` (Could; recortado el 2026-11-12) |
 | `GET` | `/api/v1/metrics/summary` | FR-15 | Métricas (`batchId`, `from`, `to`) |
 | `GET` | `/api/v1/quarantine` | FR-16 | Lista (`batchId`, `severity`, `reason`, `status`, `page`, `size`) |
 | `GET` | `/api/v1/quarantine/{id}` | FR-16 | Detalle con análisis de IA |
-| `PATCH` | `/api/v1/quarantine/{id}` | FR-22 | Resolver/descartar (Could) |
+| `PATCH` | `/api/v1/quarantine/{id}` | FR-22 | Resolver/descartar (Could; recortado el 2026-11-12) |
 | `GET` | `/api/v1/corrections` | FR-16 | Lista (`batchId`, `field`, `operation`, `page`, `size`) |
 | `GET` | `/actuator/health` | NFR-09 | Health |
 
@@ -506,6 +508,11 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 - `sum(quarantineBySeverity) = sum(quarantineByReason) = quarantined`; `UNCLASSIFIED` = cuarentena sin análisis de IA (AC-15.6).
 - (Ejemplo corregido: la versión anterior tenía 60 correcciones en `description`, que no tiene ninguna violación corregible, 0 en `invoice_no` pese a que el catálogo inyecta espacios en ese campo, y `autoCorrected` igual a la suma de correcciones.)
 - Tasas redondeadas a 4 decimales; `read = loadedDirect + autoCorrected + quarantined` para lotes `COMPLETED` (AC-15.3). Los contadores de lotes `RUNNING` se incluyen solo si `batchId` se especifica.
+- **Alcance.** Sin `batchId` (alcance global o ventana `[from, to)`), `records`, `ai`, la cuarentena y las correcciones se agregan solo sobre lotes `COMPLETED`; el bloque `batches` cuenta los lotes de todos los estados. Con `batchId` se agregan las filas de ese lote en cualquier estado. Los filtros se combinan con AND. <!-- owner, 2026-11-24 -->
+- `batches.running` incluye los lotes `RECEIVED`, y `batches.total` es la suma de todos los estados. <!-- owner, 2026-11-24 -->
+- `avgLatencyMs` y `p95LatencyMs` (`percentile_cont(0.95)`) se calculan sobre las llamadas con `outcome` distinto de `CACHE_HIT` y `CIRCUIT_OPEN`, en milisegundos enteros, y son `null` si no hay ninguna. `ai` incluye las filas de `ai_call_log` de todos los endpoints. <!-- owner, 2026-11-24 -->
+- Con `read = 0`, las tasas valen `0`. Las claves de `quarantineBySeverity`, `quarantineByReason`, `correctionsByOperation` y `correctionsByField` aparecen siempre, con `0` si no hay ninguna. <!-- owner, 2026-11-24 -->
+- `batchId` inexistente → `404 BATCH_NOT_FOUND`; `from` igual o posterior a `to` → `400 INVALID_PARAMETER`. <!-- owner, 2026-11-24 -->
 
 ## B.4 `GET /api/v1/quarantine/{id}`
 
@@ -525,6 +532,11 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
   "createdAt": "2026-10-05T14:03:15Z"
 }
 ```
+
+- `rawPayload`, `violations`, `aiAnalysis` y `policyDecision` se devuelven tal como están guardados en sus columnas `jsonb`. `aiAnalysis` y `maxSeverity` son `null` si el registro no tiene análisis de IA, y `policyDecision` es `null` si la política no llegó a evaluarlo. `rawPayload` va sin redactar (`05` §3.3). <!-- owner, 2026-11-29 -->
+- `id` inexistente (incluidos 0 y los negativos) → `404 QUARANTINE_NOT_FOUND`; `id` que no es un número → `400 INVALID_PARAMETER`. <!-- owner, 2026-11-29 -->
+- `GET /api/v1/quarantine` (lista) es paginada como el resto de la parte B, de lotes en cualquier estado, ordenada por `id` ascendente. Cada elemento lleva `id`, `batchId`, `sourceRowNumber`, `status`, `quarantineReason`, `maxSeverity`, `summary` y `createdAt`, sin `rawPayload`, `violations`, `aiAnalysis` ni `policyDecision`, que quedan para el detalle. <!-- owner, 2026-11-29 -->
+- Filtros opcionales de la lista, combinados con AND y distinguiendo mayúsculas: `severity` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL` o `UNCLASSIFIED`, que selecciona los registros sin análisis de IA, como en AC-15.6), `reason` (los motivos de `02` §5) y `status` (`PENDING_REVIEW`, `RESOLVED`, `DISCARDED`). Otro valor → `400 INVALID_PARAMETER`. Un `batchId` que no es UUID → `400 INVALID_PARAMETER`; uno que no existe → `404 BATCH_NOT_FOUND`, como en B.3. `totalElements` cuenta solo los registros que cumplen los filtros. <!-- owner, 2026-11-29 -->
 
 ## B.5 `GET /api/v1/corrections` (elemento)
 
@@ -549,6 +561,22 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 ```
 
 `salesTransactionId` se resuelve por `JOIN` sobre `(batch_id, source_row_number)` (ver `05` §3.4). <!-- rev: R-14 -->
+
+- La lista es paginada como el resto de la parte B, con elementos de la forma de arriba, de lotes en cualquier estado, ordenados por `id` ascendente. <!-- owner, 2026-11-29 -->
+- Filtros opcionales, combinados con AND: `field` debe ser un campo canónico del esquema cargado (`sales_transaction` v1), y `operation`, una operación de `05` §3.4 (`TRIM`, `NORMALIZE_CASE`, `PARSE_DATE`, `PARSE_NUMBER`, `MAP_TO_ENUM`, `NULLIFY_TOKEN`); se distinguen mayúsculas. Otro valor → `400 INVALID_PARAMETER`. Un `batchId` que no es UUID → `400 INVALID_PARAMETER`; uno que no existe → `404 BATCH_NOT_FOUND`, como en B.3. <!-- owner, 2026-11-29 -->
+- `confidence` se escribe sin ceros finales: `0.97`, `1` o `0`, nunca `0.970`. <!-- owner, 2026-11-29 -->
+
+## B.6 `GET /api/v1/ingestions/samples` y `POST /api/v1/ingestions/samples/{sampleName}`
+
+```json
+[
+  { "name": "clean-1k.csv", "sourceType": "CSV", "sizeBytes": 87484 },
+  { "name": "dirty-1k.csv", "sourceType": "CSV", "sizeBytes": 87413 }
+]
+```
+
+- El listado es un array sin paginar de los archivos de `/app/samples`, ordenado por `name`, que es el nombre del archivo con su extensión. Los `*.labels.csv` no entran en la imagen ni en el listado. Solo se listan archivos `.csv`: FR-02 está recortado. <!-- owner, 2026-11-29; 2026-12-01 -->
+- `POST` con un `sampleName` que coincide exactamente (distinguiendo mayúsculas) con un `name` del listado se comporta como `POST /api/v1/ingestions` con ese archivo: `202` con el cuerpo de B.1 y `409 DUPLICATE_INGESTION` con `existingBatchId` si ya se procesó (AC-03.1, AC-03.4). Cualquier otro nombre → `404 SAMPLE_NOT_FOUND` (AC-03.2). <!-- owner, 2026-11-29 -->
 
 ## Mapeo DTO ↔ tabla (para evitar desalineaciones)
 
