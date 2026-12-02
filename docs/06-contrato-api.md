@@ -257,6 +257,8 @@ Ejemplo de violación que requiere humano:
 
 ## A.2 `POST /v1/schema-drift/analyze`
 
+> **No implementado:** FR-05 se recortó el 2026-12-01 (`02` FR-05). Esta sección se conserva como diseño del siguiente paso. <!-- owner, 2026-12-01 -->
+
 ### Request — `SchemaDriftRequest`
 
 ```json
@@ -372,16 +374,16 @@ Base URL: `http://localhost:8080`. Swagger UI: `/swagger-ui.html`.
 
 | Método | Ruta | FR | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/ingestions` | FR-01, FR-02, FR-04 | Carga de archivo (multipart `file`) |
+| `POST` | `/api/v1/ingestions` | FR-01, FR-04 (FR-02 recortado) | Carga de archivo (multipart `file`) |
 | `GET` | `/api/v1/ingestions` | FR-14 | Lista paginada de lotes (`status`, `page`, `size`) |
 | `GET` | `/api/v1/ingestions/{batchId}` | FR-14 | Detalle y contadores de un lote |
 | `GET` | `/api/v1/ingestions/samples` | FR-03 | Lista de muestras disponibles |
 | `POST` | `/api/v1/ingestions/samples/{sampleName}` | FR-03 | Ejecuta una muestra |
-| `POST` | `/api/v1/ingestions/{batchId}/restart` | FR-21 | Reinicia lote `FAILED` (Could) |
+| `POST` | `/api/v1/ingestions/{batchId}/restart` | FR-21 | Reinicia lote `FAILED` (Could; recortado el 2026-11-12) |
 | `GET` | `/api/v1/metrics/summary` | FR-15 | Métricas (`batchId`, `from`, `to`) |
 | `GET` | `/api/v1/quarantine` | FR-16 | Lista (`batchId`, `severity`, `reason`, `status`, `page`, `size`) |
 | `GET` | `/api/v1/quarantine/{id}` | FR-16 | Detalle con análisis de IA |
-| `PATCH` | `/api/v1/quarantine/{id}` | FR-22 | Resolver/descartar (Could) |
+| `PATCH` | `/api/v1/quarantine/{id}` | FR-22 | Resolver/descartar (Could; recortado el 2026-11-12) |
 | `GET` | `/api/v1/corrections` | FR-16 | Lista (`batchId`, `field`, `operation`, `page`, `size`) |
 | `GET` | `/actuator/health` | NFR-09 | Health |
 
@@ -573,7 +575,7 @@ Respuesta paginada cuyos elementos tienen **la misma forma que B.2**, ordenados 
 ]
 ```
 
-- El listado es un array sin paginar de los archivos de `/app/samples`, ordenado por `name`, que es el nombre del archivo con su extensión. Los `*.labels.csv` no entran en la imagen ni en el listado. Hasta FR-02 solo se listan archivos `.csv`. <!-- owner, 2026-11-29 -->
+- El listado es un array sin paginar de los archivos de `/app/samples`, ordenado por `name`, que es el nombre del archivo con su extensión. Los `*.labels.csv` no entran en la imagen ni en el listado. Solo se listan archivos `.csv`: FR-02 está recortado. <!-- owner, 2026-11-29; 2026-12-01 -->
 - `POST` con un `sampleName` que coincide exactamente (distinguiendo mayúsculas) con un `name` del listado se comporta como `POST /api/v1/ingestions` con ese archivo: `202` con el cuerpo de B.1 y `409 DUPLICATE_INGESTION` con `existingBatchId` si ya se procesó (AC-03.1, AC-03.4). Cualquier otro nombre → `404 SAMPLE_NOT_FOUND` (AC-03.2). <!-- owner, 2026-11-29 -->
 
 ## Mapeo DTO ↔ tabla (para evitar desalineaciones)

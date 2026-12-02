@@ -2601,3 +2601,87 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docker-compose.yml` (el `build` de
   `pipeline-service`), 🟠 `docs/06-contrato-api.md` (B.6), 🟠 `docs/CHANGELOG.md`. `data/samples/**` no cambia: solo se
   copia a la imagen.
+
+## Sprint 6 — Cierre (2026-12-02)
+- Hecho (`07` §6): las siete ramas del plan y un fix, todas mergeadas en `dev`.
+  - #68 `GET /api/v1/metrics/summary` (FR-15); #69 documentación OpenAPI (FR-18); #70 medidores de NFR-09 e
+    indicador de salud de `ai-service`; #71 detalle de cuarentena (FR-16); #72 aislamiento de `ObservabilityJobTest`
+    (NFR-09); #73 lista de correcciones (FR-16); #74 lista de cuarentena (FR-16); #75 muestras empaquetadas (FR-03).
+- `v0.6` **no** es el "MVP completo (todos los Must)" de `07` §2 (corregido en `07` l.38 y l.42; el MVP completo pasa a
+  ser `v0.7`): NFR-08 (Must) sigue pendiente en lo que toca al MDC
+  del job del pipeline (`batchId` y `requestId` por llamada a la IA), que el plan del Sprint 7 recoge. `ai-service` y
+  los headers `X-Request-Id`/`X-Batch-Id` ya existen.
+- Recortado:
+  - FR-02. Decisión del owner (2026-12-01): "Recorto FR-02 (lector JSON) según la línea de recorte de docs/07 §4:
+    queda documentado como siguiente paso, y AC-03.3 queda sin dirty-1k.json."
+  - FR-05. Decisión del owner (2026-12-01): "Aplico el punto de control de docs/07 §4 bis (más de 60 h acumuladas):
+    recorto FR-05; su diseño queda en docs/02 y docs/06 como siguiente paso, y el Sprint 7 se dedica a evaluación y
+    robustez."
+  - Marcados también en `02` y `07` §4 los recortes de FR-22 y del endpoint de FR-21, con su fecha original
+    (2026-11-12, "Sprint 4 — Registro de horas y punto de control del Sprint 2").
+- Decisiones nuevas que piden ADR: ninguna. Recortar un Should siguiendo `07` §4 no cambia la arquitectura.
+- Horas reales (mismo método que los cierres anteriores: días con actividad en git desde el cierre del Sprint 5 ×
+  2,5 h): 3 días (28, 29 y 30 de noviembre), ≈ 7,5 h, frente a las 8–10 h de `07` l.22. El 29 probablemente se queda
+  corto: tuvo siete merges en unas 20 h de reloj. Acumulado S1-S6: ≈ 100 h.
+- Punto de control del fin del Sprint 6 (`07` l.191, "horas acumuladas > 60 h"): **aplicado**. FR-05 recortado con su
+  diseño en `02` y `06`; el Sprint 7 se dedica a evaluación y robustez, con el plan ajustado en `07` §3.
+- Limitación medida (2026-12-01, imagen real en un stack aparte con `.env.example` y proveedor mock), al ingerir
+  `drift-legacy-headers.csv` sin FR-05:
+  - `POST /api/v1/ingestions/samples/drift-legacy-headers.csv` → `202`; el lote termina `REJECTED` con
+    `SCHEMA_DRIFT_UNRESOLVED` en ≈ 130 ms;
+  - `read 1000` (lo cuenta `intakeStep`), `direct`, `autoCorrected` y `quarantined` en 0; 0 filas en
+    `sales_transaction`, `quarantine_record` y `ai_call_log`; `schemaMapping` nulo;
+  - `schemaDriftReport` con `reason` ("The headers are not identical to the expected ones (AC-05.1)"),
+    `expectedHeaders` y `receivedHeaders` (`InvoiceNo`, `UnitPrice` y `CustomerID` en lugar de `Invoice`, `Price` y
+    `Customer ID`);
+  - reenviarlo da `202` y otro lote `REJECTED` (AC-04.3b), nunca `409`;
+  - `GET /api/v1/metrics/summary` lo cuenta en `batches.rejected`; sin `batchId` sus registros no suman, porque solo
+    cuentan los lotes `COMPLETED`;
+  - el log de Spring Batch dice `COMPLETED` a nivel INFO para el job, aunque el lote quede `REJECTED`.
+  - Queda en la nota de FR-05 de `02`; el README la recoge en el Sprint 8 (`08` l.36).
+- AC-03.3 queda sin `dirty-1k.json`; sustituye la nota "llega con FR-19, si entra" de la entrada de las muestras.
+- Pendientes que el recorte deja obsoletos (vuelven si FR-05 se implementa):
+  - AC-08.8 en `/v1/schema-drift/analyze` con el mismo contador diario de `app.state` (entrada "Tope diario de
+    llamadas al LLM").
+  - NFR-15 en `sampleRows` reutilizando `RecordRedaction` (entrada "Redacción de lo que viaja a la IA").
+  - El comentario de `ai-service/app/main.py:87` ("when it exists (Sprint 7)") no se toca: sigue siendo condicional.
+  - No se elimina nada de lo que ya existe para FR-05 (`PROMPT_VERSION_SCHEMA`, `promptVersions.schemaDrift` de
+    `/v1/info`, `RENAME_COLUMN`, el valor `SCHEMA_DRIFT` de `ai_call_log.endpoint`, `schema_drift_report`): quitarlo
+    cambiaría el contrato o pediría una migración.
+- Pendientes vigentes, que se arreglan solo si una rama toca esos archivos:
+  - `AiServiceHealthIndicator`: un `200` con el cuerpo vacío escapa del `catch` (nota del owner del 2026-11-29).
+  - El reflow del javadoc de `RecordProcessor` l.31, que pasa de 120 columnas.
+- Decisión del owner (2026-12-02): "Apruebo docs/sprint-6-close: la entrada "Sprint 6 — Cierre" en docs/CHANGELOG.md
+  con las ramas #68 a #75, el recorte de FR-02 y de FR-05 con mis dos frases, horas reales de 3 días (28, 29 y 30 de
+  noviembre) ≈ 7,5 h con la nota de que el 29 probablemente se queda corto y acumulado ≈ 100 h, el punto de control de
+  07 l.191 aplicado, la limitación medida de drift-legacy-headers.csv y los pendientes obsoletos; las marcas de recorte
+  en docs/02 (FR-02, FR-05, AC-01.2, AC-03.3 y SCHEMA_DRIFT_UNRESOLVED) sin borrar el diseño; las notas en docs/06
+  (tabla de la Parte B, A.2 y B.6), docs/04 (schemaCheckStep) y docs/10 (dirty-1k.json); el plan ajustado del Sprint 7
+  en docs/07 con las marcas de §2, §3, §4 y §4 bis; y el cambio de la sección Status del README.md; con las decisiones
+  D305 a D313." D306 aceptada: también FR-22 y el endpoint de FR-21, con su fecha original y la cita del CHANGELOG.
+- Decisión del owner (2026-12-02): "Apruebo además en docs/sprint-6-close corregir en docs/07 la fila 6 de §2 (l.38) y
+  la precisión de l.42 para que no digan que v0.6 es el "MVP completo (todos los Must)": NFR-08 (MDC del job) queda
+  para el Sprint 7, así que el MVP completo pasa a ser v0.7." La corrección se añade con `<!-- owner, 2026-12-02 -->`
+  sin tachar ni borrar el texto de R-31.
+- Decisiones:
+  - D305: la marca de recorte en `02` conserva la prioridad, pone "recortado (fecha)" en la columna Sprint y una nota
+    bajo el título; los AC se conservan como diseño. No se usa `DEPRECATED` (`02` §0 lo reserva para lo eliminado).
+    | Reversible: sí | Aprobado por: owner.
+  - D306: FR-22 y el endpoint de FR-21 se marcan igual, con su fecha del 2026-11-12. | Reversible: sí | Aprobado por:
+    owner.
+  - D307: la limitación de drift se documenta con los valores medidos en `02` FR-05 y aquí; el README, en el Sprint 8.
+    | Reversible: sí | Aprobado por: owner.
+  - D308: los pendientes obsoletos se registran aquí sin editar entradas antiguas, y el código no cambia.
+    | Reversible: sí | Aprobado por: owner.
+  - D309: no se elimina nada de lo que existe para FR-05. | Reversible: sí | Aprobado por: owner.
+  - D310: notas de recorte también en `04` (`schemaCheckStep`) y `10` (`dirty-1k.json`); `08` l.82 ya es condicional.
+    | Reversible: sí | Aprobado por: owner.
+  - D311: el test de reinicio del Sprint 7 ya existe desde el Sprint 2; su hueco pasa a la casilla 42 de `08`.
+    | Reversible: sí | Aprobado por: owner.
+  - D312: la sección Status del README pasa a Sprint 6 de 8 (`v0.6`), sin afirmar "todos los Must". | Reversible: sí
+    | Aprobado por: owner.
+  - D313: las horas se cuentan por fecha de commit (28, 29 y 30 de noviembre). | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/02-requisitos-funcionales.md`, 🟠 `docs/04-arquitectura.md`, 🟠 `docs/06-contrato-api.md`, 🟠
+  `docs/07-plan-de-sprints.md`, 🟠 `docs/10-datasets.md`. `README.md` (sección Status), nombrado en la frase.

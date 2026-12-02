@@ -73,6 +73,8 @@ ingestionJob  (parámetros identificadores: batchId, sourceChecksum)
 │      • si quedan sin resolver: POST /v1/schema-drift/analyze → SchemaMappingPolicy
 │      • OK → guarda mapeo en ExecutionContext + ingestion_batch.schema_mapping
 │      • NO → status = REJECTED, schema_drift_report, el job termina (ExitStatus REJECTED)
+│      • FR-05 recortado (2026-12-01): hoy solo acepta identidad; cualquier
+│        otra cabecera → REJECTED con SCHEMA_DRIFT_UNRESOLVED (02 FR-05)
 │
 ├── 3. processRecordsStep    (chunk-oriented, commit-interval = 100)
 │      Reader:    RawRecordReader (CSV streaming / JSON streaming) → RawRecord
