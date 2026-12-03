@@ -2685,3 +2685,26 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/02-requisitos-funcionales.md`, 🟠 `docs/04-arquitectura.md`, 🟠 `docs/06-contrato-api.md`, 🟠
   `docs/07-plan-de-sprints.md`, 🟠 `docs/10-datasets.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 7 — Invariante por muestra (2026-12-03)
+- Rama `test/NFR-06-sample-invariant`, la primera del plan del Sprint 7 (NFR-06, casilla 42 de `08` §3.2). Nuevo
+  `SampleInvariantTest`: pasa `dirty-10k.csv` y `raw-natural-2k.csv` por el job real con `ai-service` en mock
+  (`AiServiceContainer`, la misma configuración que AC-20.3, así que comparte su contexto de Spring).
+  - Comprueba el invariante con los contadores del lote frente a `count(*)` escritos en el test, no con los del job:
+    `direct`, `autoCorrected` y `quarantined` contra sus tablas, la suma igual a `read_count` (10 000 y 2 000), cada
+    `source_row_number` de 1..`read_count` una sola vez entre `sales_transaction` y `quarantine_record`, y
+    `correction_log` solo en filas `AUTO_CORRECTED`, con al menos una por cada una.
+  - No lee etiquetas ni compara resultados por fila.
+  - `drift-legacy-headers.csv` queda fuera: su lote termina `REJECTED` y `finalizeStep` no se ejecuta (ya lo cubre
+    `IngestionJobTest`). `clean-1k` y `dirty-1k` ya los cubren `IngestionJobTest` y `Ac203MockEvaluationTest`.
+  - Coste medido: los dos casos tardan ≈ 10 s; la suite completa pasó de 104 s sin el test a 109–114 s con él.
+- Aprobación del owner (2026-12-02): "Apruebo la rama B1 test/NFR-06-sample-invariant: SampleInvariantTest con
+  dirty-10k.csv y raw-natural-2k.csv por el job real con PostgresTestConfiguration y AiServiceContainer (mock),
+  comprobando el invariante de NFR-06 con los contadores del lote frente a count(*) independientes, sin leer etiquetas,
+  con la entrada en docs/CHANGELOG.md."
+- Inyecciones (suite completa con `--rerun-tasks`): I1, el writer descarta un registro de cuarentena por chunk; I2,
+  `direct_count` se guarda con uno de más; I3, el writer no escribe una fila de cuarentena pero `quarantined_count`
+  sale cuadrado y el lote `COMPLETED`. Las tres hacen fallar los dos casos de `SampleInvariantTest`; I3 lo hace en la
+  comparación de `quarantined_count` con `count(*)`.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
