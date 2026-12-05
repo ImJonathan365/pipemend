@@ -49,6 +49,10 @@ jobs:
       - name: Test
         run: ./gradlew test
 
+      # NFR-16 thresholds, from the execution data of the Test step: the tests are not run again.
+      - name: Coverage (JaCoCo)
+        run: ./gradlew jacocoTestCoverageVerification
+
       # Catches a service that compiles and tests green but cannot be packaged.
       - name: Build jar
         run: ./gradlew bootJar
@@ -87,8 +91,13 @@ jobs:
       - name: Types (mypy)
         run: uv run mypy app
 
+      # NFR-16: at least 70 % of the lines of app.
       - name: Test
-        run: uv run pytest
+        run: uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=70
+
+      # The rule post-processor holds the hard rules of docs/02, so it is held to 90 % on its own.
+      - name: Coverage of rules.py
+        run: uv run coverage report --include=app/domain/rules.py --fail-under=90
 
   tools:
     name: tools (Python 3.14)
