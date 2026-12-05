@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -39,6 +40,7 @@ public final class HttpAiTriageClient implements AiTriagePort {
     static final String TRIAGE_PATH = "/v1/triage";
     static final String REQUEST_ID_HEADER = "X-Request-Id";
     static final String BATCH_ID_HEADER = "X-Batch-Id";
+    static final String REQUEST_ID_MDC = "requestId";
 
     private static final Logger log = LoggerFactory.getLogger(HttpAiTriageClient.class);
     // Without these, 1e-1000000 would read as 0.0 and 1.50 as 1.5, and the numeric limits could not be checked.
@@ -125,6 +127,21 @@ public final class HttpAiTriageClient implements AiTriagePort {
 
     @Override
     public TriageOutcome triage(TriageRequest request) {
+        // NFR-08: inside a call, requestId is the id of this AI call, the one sent as X-Request-Id.
+        String previous = MDC.get(REQUEST_ID_MDC);
+        MDC.put(REQUEST_ID_MDC, request.requestId().toString());
+        try {
+            return call(request);
+        } finally {
+            if (previous == null) {
+                MDC.remove(REQUEST_ID_MDC);
+            } else {
+                MDC.put(REQUEST_ID_MDC, previous);
+            }
+        }
+    }
+
+    private TriageOutcome call(TriageRequest request) {
         long start = System.nanoTime();
         if (!circuit.tryAcquirePermission()) {
             // attempts is 1 only because V2 has CHECK (attempts >= 1): no HTTP request was sent (D195).

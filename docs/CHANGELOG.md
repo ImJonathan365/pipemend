@@ -2708,3 +2708,44 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   comparación de `quarantined_count` con `count(*)`.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — MDC del job (2026-12-03)
+- Rama `feat/NFR-08-job-mdc`, la segunda del plan del Sprint 7 (NFR-08, casilla 55 de `08` §3.2). Las líneas ECS del
+  pipeline llevan las claves del MDC en el primer nivel:
+  - `batchId`: en el hilo del job, desde `beforeJob` hasta `afterJob` (`BatchMdcListener`, registrado el primero para
+    envolver a los demás listeners). Se quita al terminar, porque el hilo `ingestion-` sirve al lote siguiente.
+  - `requestId`: en los hilos HTTP es el id de la petición (`RequestIdFilter`, el mismo del problem+json); dentro de
+    `HttpAiTriageClient.triage` es el id de esa llamada a la IA, el que viaja en `X-Request-Id` y queda en
+    `ai_call_log.request_id`. Al salir de la llamada se restaura el valor anterior.
+  - `sourceRowNumber`: solo mientras `RecordProcessor.process` decide ese registro; el writer y `finalizeStep` no lo
+    llevan.
+  - La subida y su job se enlazan por `batchId`: el hilo del job no hereda el `requestId` HTTP de la subida
+    (`ThreadPoolTaskExecutor` sin `TaskDecorator` y el MDC de Logback 1.5.38 en un `ThreadLocal` no heredable). Las dos
+    líneas de Spring Batch "Job … launched" y "Job … completed" salen sin `batchId`, porque van antes de `beforeJob` y
+    después de `afterJob`.
+  - El comentario de `application.yml` l.84-85, que decía que el MDC existía desde el Sprint 2, describe ahora cada
+    clave. El javadoc de `RecordProcessor` l.31 se reajusta a 120 columnas sin cambiar el texto.
+- Nuevo `JobMdcTest`: un job real contra WireMock en 127.0.0.1 que responde `400`, con su propio contexto (D317). Lee
+  las líneas ECS del hilo del job entre "launched" y "completed" y comprueba el `batchId` en todas las intermedias, que
+  el ERROR de la llamada lleva el `requestId` de `X-Request-Id` y de `ai_call_log` y `sourceRowNumber` 2, que ninguna
+  otra línea lleva `requestId` ni `sourceRowNumber`, que no aparece el `requestId` del hilo que lanzó el job y que el
+  hilo del job queda sin ninguna de las tres claves.
+- Aprobación del owner (2026-12-03): "Apruebo la rama B2 feat/NFR-08-job-mdc (NFR-08): BatchMdcListener con batchId en
+  beforeJob y su limpieza en afterJob, el requestId de cada llamada en HttpAiTriageClient.triage restaurado en un
+  finally, sourceRowNumber en RecordProcessor.process con el reflow del javadoc de l.31, el comentario de
+  application.yml l.84-85, el test JobMdcTest con su propio WireMock y contexto, sin herencia del requestId HTTP en el
+  hilo del job, las inyecciones I1 a I6, y la entrada en docs/CHANGELOG.md, con las decisiones D314 a D317."
+- Decisiones:
+  - D314: las claves del MDC son `batchId`, `requestId` y `sourceRowNumber`, como en `ai-service`. | Reversible: sí
+    | Aprobado por: owner.
+  - D315: el `requestId` de la llamada se pone en la entrada pública `triage()` (cubre circuito abierto y reintentos)
+    y se restaura el valor anterior. | Reversible: sí | Aprobado por: owner.
+  - D316: el hilo del job no hereda el `requestId` HTTP; lo fija `JobMdcTest`. | Reversible: sí | Aprobado por: owner.
+  - D317: `JobMdcTest` tiene su propio WireMock y su propio contexto: el servidor de `IngestionJobTriageTest` se para en
+    su `@AfterAll`, y el contexto de AC-20.3 solo recibe respuestas válidas, que no escriben nada dentro de la llamada.
+    | Reversible: sí | Aprobado por: owner.
+- Inyecciones (suite completa con `--rerun-tasks`): I1 sin `batchId`; I2 sin quitarlo en `afterJob`; I3 `requestId`
+  sin restaurar; I4 un `requestId` distinto del de `X-Request-Id`; I5 un `TaskDecorator` que copia el MDC de quien lanza
+  el job; I6 `sourceRowNumber` sin `finally`. Cada una hace fallar solo `JobMdcTest`; ninguna ejecución mostró un 53300.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.

@@ -24,15 +24,18 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.MDC;
 import org.springframework.batch.infrastructure.item.ItemProcessor;
 
 /**
  * Decides the outcome of one record (docs/04 section 4): valid records are transformed and loaded DIRECT; invalid ones
- * go through the AI budget and the triage port and, when every analysis is AUTO_FIXABLE, through the CorrectionApplier, which is the
- * only way to an AUTO_CORRECTED row. Everything else is quarantined. There is no skip policy: an unexpected exception
- * quarantines the record with PROCESSING_ERROR, so it is never lost (NFR-06).
+ * go through the AI budget and the triage port and, when every analysis is AUTO_FIXABLE, through the
+ * CorrectionApplier, which is the only way to an AUTO_CORRECTED row. Everything else is quarantined. There is no skip
+ * policy: an unexpected exception quarantines the record with PROCESSING_ERROR, so it is never lost (NFR-06).
  */
 public final class RecordProcessor implements ItemProcessor<RawRecord, ProcessedRecord> {
+
+    static final String SOURCE_ROW_NUMBER_MDC = "sourceRowNumber";
 
     private final UUID batchId;
     private final SchemaDefinition schema;
@@ -64,6 +67,16 @@ public final class RecordProcessor implements ItemProcessor<RawRecord, Processed
 
     @Override
     public ProcessedRecord process(RawRecord record) {
+        // NFR-08: only while this record is decided; the writer handles a whole chunk.
+        MDC.put(SOURCE_ROW_NUMBER_MDC, String.valueOf(record.sourceRowNumber()));
+        try {
+            return decide(record);
+        } finally {
+            MDC.remove(SOURCE_ROW_NUMBER_MDC);
+        }
+    }
+
+    private ProcessedRecord decide(RawRecord record) {
         List<Violation> violations = List.of();
         UUID aiRequestId = null;
         try {
