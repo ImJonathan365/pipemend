@@ -2749,3 +2749,69 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   el job; I6 `sourceRowNumber` sin `finally`. Cada una hace fallar solo `JobMdcTest`; ninguna ejecución mostró un 53300.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — Script de evaluación (2026-12-04)
+- Rama `feat/FR-20-evaluate`, la tercera del plan del Sprint 7 (FR-20: AC-20.1, AC-20.2 y AC-20.4).
+  `uv run --project tools python scripts/evaluate.py --batch <id>` (`08` §3.5 paso 10) evalúa un lote `COMPLETED`
+  contra sus etiquetas y escribe `reports/eval-{fecha}-{proveedor}-{modelo}.md` con un `.json` al lado.
+  - La lógica está en `tools/evaluation.py`, solo con la biblioteca estándar. `scripts/evaluate.py` es un lanzador sin
+    lógica. No hay dependencias nuevas y la CI no cambia: el job `tools` ya cubre el código.
+  - Los datos salen solo de la API pública (`06` B.2, B.3 y las listas de B.4 y B.5, de 200 en 200). Las filas que no
+    están en correcciones ni en cuarentena se cuentan como `DIRECT`, después de comprobar que el lote está `COMPLETED`,
+    que las listas cuadran con sus conteos, que ninguna fila está en las dos y que las etiquetas son las de su
+    `sourceFilename`. Si algo falla, el script no escribe nada.
+  - La comparación es la de `Ac203MockEvaluationTest`: `correctedValue == clean_value`, con `clean_value` vacío y
+    `NULLIFY_TOKEN` como `null`, sin otra normalización.
+  - El costo sigue la fórmula de NFR-11 con los datos de B.3. Los precios entran por CLI con su fecha y son opcionales.
+    Si `calls`, `llmCalls` o los tokens son 0 o `null`, los promedios salen `n/a` y el costo "not calculated".
+  - El `.json` guarda solo lo que usa el cálculo. Un test regenera cada `reports/*.md` desde su `.json` y exige igualdad
+    byte a byte, recalcula métricas, matriz y costo, y compara las etiquetas guardadas con el archivo de su SHA-256.
+  - Un reporte del proveedor `mock` dice en una línea fija que no mide la calidad de un LLM.
+  - `tools/tests/conftest.py` bloquea la red salvo loopback, como en `ai-service`, y `test_network_guard.py` lo
+    comprueba.
+- Corrida única con el mock (D329), con `-p pipemend-eval --env-file .env.example` y `down -v` al terminar: lote
+  `bcfd3675-21a9-46c4-84b9-bb82ddc9009b`, 1000 leídas, 950 directas, 30 autocorregidas y 20 en cuarentena. El script
+  dio 1000/1000 filas con su resultado esperado, exactitud 36/36, 0/30 correcciones incorrectas, recall 30/30, 20/20 no
+  corregibles en cuarentena, 0 en la tabla limpia y 0/950 falsos positivos, lo mismo que exige AC-20.3. Uso de IA: 44
+  solicitudes sin caché, 6 aciertos de caché y 0 llamadas al LLM; costo "not calculated". El reporte
+  `reports/eval-2026-12-04-mock-mock-rules-v1.md` se publica tal como salió y el README lo enlaza.
+- Hallazgo: el commit del reporte es `v0.1-173-gd8e8edb`, sin "-dirty", porque `git describe --dirty` no cuenta los
+  archivos sin seguimiento y el código nuevo aún no estaba en git. El reporte no se regenera (corrida única).
+- Aprobación del owner (2026-12-04): "Apruebo la rama B3 feat/FR-20-evaluate (FR-20, AC-20.1, AC-20.2 y AC-20.4):
+  tools/evaluation.py con el lanzador scripts/evaluate.py, datos solo por la API pública, la regla de comparación de
+  Ac203MockEvaluationTest sin normalización nueva, precios opcionales por CLI con su fecha, el .json sin aiExplanation
+  ni summary con el test de regeneración byte a byte, el bloqueo de red en tools/tests/conftest.py con su test, la
+  línea del README, una única corrida con mock contra dirty-1k.labels.csv cuyo reporte se publica en reports/ si
+  coincide con AC-20.3, las inyecciones I1 a I10 y la entrada en docs/CHANGELOG.md, con las decisiones D318 a D329."
+  Precisiones del owner: promedios `n/a` y costo "no calculado" sin `llmCalls` o tokens, con su test y la inyección
+  I11; la línea fija del reporte del mock; una sola corrida con el mock, sin reintentos.
+- Decisiones:
+  - D318: datos solo por la API pública; `DIRECT` por complemento tras las comprobaciones. | Reversible: sí | Aprobado
+    por: owner.
+  - D319: la regla de comparación de `Ac203MockEvaluationTest`, citada en el código. | Reversible: sí | Aprobado por:
+    owner.
+  - D320: exactitud por campo; corrección incorrecta, recall y cuarentena por fila; falsos positivos sobre las filas sin
+    etiqueta; además, filas con su resultado y no corregibles en la tabla limpia (AC-20.3). | Reversible: sí | Aprobado
+    por: owner.
+  - D321: matriz por filas distintas de cada `defect_type`, más "(unlabelled)", con columnas `DIRECT`, `AUTO_CORRECTED`
+    correcta e incorrecta y una por motivo de cuarentena presente en los datos. | Reversible: sí | Aprobado por: owner.
+  - D322: costo de NFR-11 con `Decimal`; precios opcionales por CLI con `--prices-date`; ni precios ni modelos en el
+    código. | Reversible: sí | Aprobado por: owner.
+  - D323: proveedor, modelo y prompt desde `ai` de las correcciones o, sin ellas, desde `aiAnalysis.meta`; si hay más
+    de uno o ninguno, aborta. | Reversible: sí | Aprobado por: owner.
+  - D324: el `.json` lleva `meta`, las filas etiquetadas o no `DIRECT`, `metrics`, `matrix` y `cost`, sin
+    `aiExplanation`, `summary`, `rawPayload` ni `dirty_value`. | Reversible: sí | Aprobado por: owner.
+  - D325: test de regeneración byte a byte de cada reporte publicado. | Reversible: sí | Aprobado por: owner.
+  - D326: CLI de `08` §3.5 (`--batch`), con etiquetas derivadas de `sourceFilename` y salida en `reports/`; un reporte
+    publicado no se sobrescribe. | Reversible: sí | Aprobado por: owner.
+  - D327: bloqueo de red en `tools/tests/conftest.py` y acceso HTTP inyectado. | Reversible: sí | Aprobado por: owner.
+  - D328: el README enlaza cada reporte, y un test lo exige. | Reversible: sí | Aprobado por: owner.
+  - D329: una sola corrida con el mock, que coincide con AC-20.3. | Reversible: sí | Aprobado por: owner.
+- Inyecciones (pytest, ruff check, ruff format --check y mypy de `tools`; I10 solo sobre `test_network_guard.py`):
+  I1 la comparación siempre verdadera; I2 una fila sin listar no es `DIRECT`; I3 solo la primera página; I4 el costo
+  sin `llmCalls_promedio`; I5 la matriz sin un `defect_type`; I6 un número editado en el `.md` del mock; I7 sin la
+  equivalencia `""` → `null`; I8 con `strip` y minúsculas al comparar; I9 un lote no `COMPLETED` o etiquetas de otra
+  muestra; I10 sin el bloqueo de red; I11 los promedios sin guarda. Cada una hace fallar al menos un test.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `reports/eval-2026-12-04-mock-mock-rules-v1.md` y `.json`.
