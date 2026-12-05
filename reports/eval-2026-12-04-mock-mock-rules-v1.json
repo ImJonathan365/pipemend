@@ -1,0 +1,1136 @@
+{
+  "meta": {
+    "batchId": "bcfd3675-21a9-46c4-84b9-bb82ddc9009b",
+    "sourceFilename": "dirty-1k.csv",
+    "counts": {
+      "read": 1000,
+      "direct": 950,
+      "autoCorrected": 30,
+      "quarantined": 20
+    },
+    "ai": {
+      "provider": "mock",
+      "model": "mock-rules-v1",
+      "promptVersion": "triage_v1"
+    },
+    "command": "scripts/evaluate.py --batch bcfd3675-21a9-46c4-84b9-bb82ddc9009b",
+    "commit": "v0.1-173-gd8e8edb",
+    "date": "2026-12-04",
+    "labels": {
+      "path": "data/samples/dirty-1k.labels.csv",
+      "sha256": "3cebb778456516d7eb510160fa477bf850c7d566fbd66b82ac8a57728959b51e"
+    },
+    "usage": {
+      "calls": 44,
+      "cacheHits": 6,
+      "llmCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    "prices": null
+  },
+  "rows": [
+    {
+      "row": 41,
+      "labels": [
+        {
+          "defect_type": "NULL_TOKEN_OPTIONAL",
+          "field": "customer_id",
+          "clean_value": "",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NULLIFY_TOKEN"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "NULLIFY_TOKEN",
+          "correctedValue": null
+        }
+      ]
+    },
+    {
+      "row": 95,
+      "labels": [
+        {
+          "defect_type": "FUTURE_DATE",
+          "field": "invoice_date",
+          "clean_value": "2010-03-07 12:56:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 117,
+      "labels": [
+        {
+          "defect_type": "QUANTITY_OUTLIER",
+          "field": "quantity",
+          "clean_value": "4",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 126,
+      "labels": [
+        {
+          "defect_type": "DATE_ISO_T",
+          "field": "invoice_date",
+          "clean_value": "2010-03-31 17:28:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2010-03-31 17:28:00"
+        }
+      ]
+    },
+    {
+      "row": 160,
+      "labels": [
+        {
+          "defect_type": "QUANTITY_OUTLIER",
+          "field": "quantity",
+          "clean_value": "19",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 162,
+      "labels": [
+        {
+          "defect_type": "COUNTRY_SYNONYM",
+          "field": "country",
+          "clean_value": "Italy",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "Italy"
+        }
+      ]
+    },
+    {
+      "row": 175,
+      "labels": [
+        {
+          "defect_type": "COLUMN_SHIFT",
+          "field": "_record",
+          "clean_value": "SET OF 2 FANCY FONT TEA TOWELS",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 228,
+      "labels": [
+        {
+          "defect_type": "COLUMN_SHIFT",
+          "field": "_record",
+          "clean_value": "FAIRY CAKE BIRTHDAY CANDLE SET",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 229,
+      "labels": [
+        {
+          "defect_type": "MISSING_REQUIRED",
+          "field": "unit_price",
+          "clean_value": "2.96",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 237,
+      "labels": [
+        {
+          "defect_type": "WHITESPACE",
+          "field": "stock_code",
+          "clean_value": "84879",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "TRIM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "stock_code",
+          "operation": "TRIM",
+          "correctedValue": "84879"
+        }
+      ]
+    },
+    {
+      "row": 335,
+      "labels": [
+        {
+          "defect_type": "NULL_TOKEN_OPTIONAL",
+          "field": "customer_id",
+          "clean_value": "",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NULLIFY_TOKEN"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "NULLIFY_TOKEN",
+          "correctedValue": null
+        }
+      ]
+    },
+    {
+      "row": 358,
+      "labels": [
+        {
+          "defect_type": "DATE_DMY_UNAMBIGUOUS",
+          "field": "invoice_date",
+          "clean_value": "2010-10-20 13:40:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2010-10-20 13:40:00"
+        }
+      ]
+    },
+    {
+      "row": 380,
+      "labels": [
+        {
+          "defect_type": "CASE",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NORMALIZE_CASE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "NORMALIZE_CASE",
+          "correctedValue": "United Kingdom"
+        }
+      ]
+    },
+    {
+      "row": 381,
+      "labels": [
+        {
+          "defect_type": "DATE_AMBIGUOUS",
+          "field": "invoice_date",
+          "clean_value": "2010-11-09 08:24:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 393,
+      "labels": [
+        {
+          "defect_type": "WHITESPACE",
+          "field": "invoice_no",
+          "clean_value": "532291",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "TRIM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_no",
+          "operation": "TRIM",
+          "correctedValue": "532291"
+        }
+      ]
+    },
+    {
+      "row": 403,
+      "labels": [
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "invoice_date",
+          "clean_value": "2010-11-15 17:11:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "unit_price",
+          "clean_value": "4.95",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "United Kingdom"
+        },
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2010-11-15 17:11:00"
+        },
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "4.95"
+        }
+      ]
+    },
+    {
+      "row": 409,
+      "labels": [
+        {
+          "defect_type": "COMBINED_MIXED",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        },
+        {
+          "defect_type": "COMBINED_MIXED",
+          "field": "invoice_date",
+          "clean_value": "2010-11-17 10:12:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 415,
+      "labels": [
+        {
+          "defect_type": "NULL_TOKEN_REQUIRED",
+          "field": "quantity",
+          "clean_value": "1",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 419,
+      "labels": [
+        {
+          "defect_type": "NEGATIVE_PRICE",
+          "field": "unit_price",
+          "clean_value": "0.85",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 466,
+      "labels": [
+        {
+          "defect_type": "NULL_TOKEN_REQUIRED",
+          "field": "quantity",
+          "clean_value": "1",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 498,
+      "labels": [
+        {
+          "defect_type": "FLOAT_ID",
+          "field": "customer_id",
+          "clean_value": "17978",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "17978"
+        }
+      ]
+    },
+    {
+      "row": 514,
+      "labels": [
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "invoice_date",
+          "clean_value": "2010-12-16 12:15:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "unit_price",
+          "clean_value": "2.95",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "United Kingdom"
+        },
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2010-12-16 12:15:00"
+        },
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "2.95"
+        }
+      ]
+    },
+    {
+      "row": 534,
+      "labels": [
+        {
+          "defect_type": "CURRENCY_SYMBOL",
+          "field": "unit_price",
+          "clean_value": "3.75",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "3.75"
+        }
+      ]
+    },
+    {
+      "row": 536,
+      "labels": [
+        {
+          "defect_type": "NULL_TOKEN_OPTIONAL",
+          "field": "customer_id",
+          "clean_value": "",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NULLIFY_TOKEN"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "NULLIFY_TOKEN",
+          "correctedValue": null
+        }
+      ]
+    },
+    {
+      "row": 539,
+      "labels": [
+        {
+          "defect_type": "FUTURE_DATE",
+          "field": "invoice_date",
+          "clean_value": "2011-01-11 13:16:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 544,
+      "labels": [
+        {
+          "defect_type": "COUNTRY_SYNONYM",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "United Kingdom"
+        }
+      ]
+    },
+    {
+      "row": 550,
+      "labels": [
+        {
+          "defect_type": "CURRENCY_SYMBOL",
+          "field": "unit_price",
+          "clean_value": "3.29",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "3.29"
+        }
+      ]
+    },
+    {
+      "row": 555,
+      "labels": [
+        {
+          "defect_type": "COMBINED_MIXED",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        },
+        {
+          "defect_type": "COMBINED_MIXED",
+          "field": "invoice_date",
+          "clean_value": "2011-01-18 15:19:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 590,
+      "labels": [
+        {
+          "defect_type": "COUNTRY_SYNONYM",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "United Kingdom"
+        }
+      ]
+    },
+    {
+      "row": 595,
+      "labels": [
+        {
+          "defect_type": "DECIMAL_COMMA",
+          "field": "unit_price",
+          "clean_value": "2.5",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "2.5"
+        }
+      ]
+    },
+    {
+      "row": 609,
+      "labels": [
+        {
+          "defect_type": "FLOAT_ID",
+          "field": "customer_id",
+          "clean_value": "14329",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "14329"
+        }
+      ]
+    },
+    {
+      "row": 618,
+      "labels": [
+        {
+          "defect_type": "WHITESPACE",
+          "field": "invoice_no",
+          "clean_value": "547250",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "TRIM"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_no",
+          "operation": "TRIM",
+          "correctedValue": "547250"
+        }
+      ]
+    },
+    {
+      "row": 622,
+      "labels": [
+        {
+          "defect_type": "DATE_ISO_T",
+          "field": "invoice_date",
+          "clean_value": "2011-03-24 09:50:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2011-03-24 09:50:00"
+        }
+      ]
+    },
+    {
+      "row": 637,
+      "labels": [
+        {
+          "defect_type": "CANCEL_SIGN_MISMATCH",
+          "field": "_record",
+          "clean_value": "4",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 710,
+      "labels": [
+        {
+          "defect_type": "DATE_DMY_UNAMBIGUOUS",
+          "field": "invoice_date",
+          "clean_value": "2011-06-27 15:04:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2011-06-27 15:04:00"
+        }
+      ]
+    },
+    {
+      "row": 714,
+      "labels": [
+        {
+          "defect_type": "DATE_ISO_T",
+          "field": "invoice_date",
+          "clean_value": "2011-06-30 13:45:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2011-06-30 13:45:00"
+        }
+      ]
+    },
+    {
+      "row": 715,
+      "labels": [
+        {
+          "defect_type": "GARBAGE_NUMBER",
+          "field": "quantity",
+          "clean_value": "2",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 720,
+      "labels": [
+        {
+          "defect_type": "DECIMAL_COMMA",
+          "field": "unit_price",
+          "clean_value": "0.16",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "0.16"
+        }
+      ]
+    },
+    {
+      "row": 725,
+      "labels": [
+        {
+          "defect_type": "GARBAGE_NUMBER",
+          "field": "quantity",
+          "clean_value": "1",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 732,
+      "labels": [
+        {
+          "defect_type": "CANCEL_SIGN_MISMATCH",
+          "field": "_record",
+          "clean_value": "1",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 795,
+      "labels": [
+        {
+          "defect_type": "DATE_AMBIGUOUS",
+          "field": "invoice_date",
+          "clean_value": "2011-09-11 13:39:00",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 822,
+      "labels": [
+        {
+          "defect_type": "CURRENCY_SYMBOL",
+          "field": "unit_price",
+          "clean_value": "1.45",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "1.45"
+        }
+      ]
+    },
+    {
+      "row": 852,
+      "labels": [
+        {
+          "defect_type": "CASE",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NORMALIZE_CASE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "NORMALIZE_CASE",
+          "correctedValue": "United Kingdom"
+        }
+      ]
+    },
+    {
+      "row": 885,
+      "labels": [
+        {
+          "defect_type": "FLOAT_ID",
+          "field": "customer_id",
+          "clean_value": "12362",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "customer_id",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "12362"
+        }
+      ]
+    },
+    {
+      "row": 904,
+      "labels": [
+        {
+          "defect_type": "CASE",
+          "field": "country",
+          "clean_value": "Spain",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "NORMALIZE_CASE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "NORMALIZE_CASE",
+          "correctedValue": "Spain"
+        }
+      ]
+    },
+    {
+      "row": 912,
+      "labels": [
+        {
+          "defect_type": "MISSING_REQUIRED",
+          "field": "unit_price",
+          "clean_value": "16.63",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 922,
+      "labels": [
+        {
+          "defect_type": "NEGATIVE_PRICE",
+          "field": "unit_price",
+          "clean_value": "4.95",
+          "expected_outcome": "QUARANTINED",
+          "expected_operation": ""
+        }
+      ],
+      "outcome": "QUARANTINED",
+      "reason": "AI_REVIEW_REQUIRED",
+      "corrections": []
+    },
+    {
+      "row": 945,
+      "labels": [
+        {
+          "defect_type": "DATE_DMY_UNAMBIGUOUS",
+          "field": "invoice_date",
+          "clean_value": "2011-11-16 16:06:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2011-11-16 16:06:00"
+        }
+      ]
+    },
+    {
+      "row": 947,
+      "labels": [
+        {
+          "defect_type": "DECIMAL_COMMA",
+          "field": "unit_price",
+          "clean_value": "0.65",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "0.65"
+        }
+      ]
+    },
+    {
+      "row": 950,
+      "labels": [
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "country",
+          "clean_value": "United Kingdom",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "MAP_TO_ENUM"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "invoice_date",
+          "clean_value": "2011-11-18 13:18:00",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_DATE"
+        },
+        {
+          "defect_type": "COMBINED_FIXABLE",
+          "field": "unit_price",
+          "clean_value": "1.25",
+          "expected_outcome": "AUTO_CORRECTED",
+          "expected_operation": "PARSE_NUMBER"
+        }
+      ],
+      "outcome": "AUTO_CORRECTED",
+      "reason": null,
+      "corrections": [
+        {
+          "field": "country",
+          "operation": "MAP_TO_ENUM",
+          "correctedValue": "United Kingdom"
+        },
+        {
+          "field": "invoice_date",
+          "operation": "PARSE_DATE",
+          "correctedValue": "2011-11-18 13:18:00"
+        },
+        {
+          "field": "unit_price",
+          "operation": "PARSE_NUMBER",
+          "correctedValue": "1.25"
+        }
+      ]
+    }
+  ],
+  "metrics": {
+    "rows": 1000,
+    "outcomeMatches": 1000,
+    "corrections": 36,
+    "correctionsCorrect": 36,
+    "autoCorrected": 30,
+    "autoCorrectedWrong": 0,
+    "expectedFixable": 30,
+    "fixableCorrected": 30,
+    "expectedUnfixable": 20,
+    "unfixableQuarantined": 20,
+    "unfixableLoaded": 0,
+    "unlabelled": 950,
+    "falsePositives": 0
+  },
+  "matrix": {
+    "(unlabelled)": {
+      "DIRECT": 950
+    },
+    "CANCEL_SIGN_MISMATCH": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "CASE": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "COLUMN_SHIFT": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "COMBINED_FIXABLE": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "COMBINED_MIXED": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "COUNTRY_SYNONYM": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "CURRENCY_SYMBOL": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "DATE_AMBIGUOUS": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "DATE_DMY_UNAMBIGUOUS": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "DATE_ISO_T": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "DECIMAL_COMMA": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "FLOAT_ID": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "FUTURE_DATE": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "GARBAGE_NUMBER": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "MISSING_REQUIRED": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "NEGATIVE_PRICE": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "NULL_TOKEN_OPTIONAL": {
+      "AUTO_CORRECTED ok": 3
+    },
+    "NULL_TOKEN_REQUIRED": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "QUANTITY_OUTLIER": {
+      "QUARANTINED AI_REVIEW_REQUIRED": 2
+    },
+    "WHITESPACE": {
+      "AUTO_CORRECTED ok": 3
+    }
+  },
+  "cost": {
+    "llmCallsAverage": null,
+    "inputTokensAverage": null,
+    "outputTokensAverage": null,
+    "estimatedUsd": null
+  }
+}

@@ -2685,3 +2685,289 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/02-requisitos-funcionales.md`, 🟠 `docs/04-arquitectura.md`, 🟠 `docs/06-contrato-api.md`, 🟠
   `docs/07-plan-de-sprints.md`, 🟠 `docs/10-datasets.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 7 — Invariante por muestra (2026-12-03)
+- Rama `test/NFR-06-sample-invariant`, la primera del plan del Sprint 7 (NFR-06, casilla 42 de `08` §3.2). Nuevo
+  `SampleInvariantTest`: pasa `dirty-10k.csv` y `raw-natural-2k.csv` por el job real con `ai-service` en mock
+  (`AiServiceContainer`, la misma configuración que AC-20.3, así que comparte su contexto de Spring).
+  - Comprueba el invariante con los contadores del lote frente a `count(*)` escritos en el test, no con los del job:
+    `direct`, `autoCorrected` y `quarantined` contra sus tablas, la suma igual a `read_count` (10 000 y 2 000), cada
+    `source_row_number` de 1..`read_count` una sola vez entre `sales_transaction` y `quarantine_record`, y
+    `correction_log` solo en filas `AUTO_CORRECTED`, con al menos una por cada una.
+  - No lee etiquetas ni compara resultados por fila.
+  - `drift-legacy-headers.csv` queda fuera: su lote termina `REJECTED` y `finalizeStep` no se ejecuta (ya lo cubre
+    `IngestionJobTest`). `clean-1k` y `dirty-1k` ya los cubren `IngestionJobTest` y `Ac203MockEvaluationTest`.
+  - Coste medido: los dos casos tardan ≈ 10 s; la suite completa pasó de 104 s sin el test a 109–114 s con él.
+- Aprobación del owner (2026-12-02): "Apruebo la rama B1 test/NFR-06-sample-invariant: SampleInvariantTest con
+  dirty-10k.csv y raw-natural-2k.csv por el job real con PostgresTestConfiguration y AiServiceContainer (mock),
+  comprobando el invariante de NFR-06 con los contadores del lote frente a count(*) independientes, sin leer etiquetas,
+  con la entrada en docs/CHANGELOG.md."
+- Inyecciones (suite completa con `--rerun-tasks`): I1, el writer descarta un registro de cuarentena por chunk; I2,
+  `direct_count` se guarda con uno de más; I3, el writer no escribe una fila de cuarentena pero `quarantined_count`
+  sale cuadrado y el lote `COMPLETED`. Las tres hacen fallar los dos casos de `SampleInvariantTest`; I3 lo hace en la
+  comparación de `quarantined_count` con `count(*)`.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — MDC del job (2026-12-03)
+- Rama `feat/NFR-08-job-mdc`, la segunda del plan del Sprint 7 (NFR-08, casilla 55 de `08` §3.2). Las líneas ECS del
+  pipeline llevan las claves del MDC en el primer nivel:
+  - `batchId`: en el hilo del job, desde `beforeJob` hasta `afterJob` (`BatchMdcListener`, registrado el primero para
+    envolver a los demás listeners). Se quita al terminar, porque el hilo `ingestion-` sirve al lote siguiente.
+  - `requestId`: en los hilos HTTP es el id de la petición (`RequestIdFilter`, el mismo del problem+json); dentro de
+    `HttpAiTriageClient.triage` es el id de esa llamada a la IA, el que viaja en `X-Request-Id` y queda en
+    `ai_call_log.request_id`. Al salir de la llamada se restaura el valor anterior.
+  - `sourceRowNumber`: solo mientras `RecordProcessor.process` decide ese registro; el writer y `finalizeStep` no lo
+    llevan.
+  - La subida y su job se enlazan por `batchId`: el hilo del job no hereda el `requestId` HTTP de la subida
+    (`ThreadPoolTaskExecutor` sin `TaskDecorator` y el MDC de Logback 1.5.38 en un `ThreadLocal` no heredable). Las dos
+    líneas de Spring Batch "Job … launched" y "Job … completed" salen sin `batchId`, porque van antes de `beforeJob` y
+    después de `afterJob`.
+  - El comentario de `application.yml` l.84-85, que decía que el MDC existía desde el Sprint 2, describe ahora cada
+    clave. El javadoc de `RecordProcessor` l.31 se reajusta a 120 columnas sin cambiar el texto.
+- Nuevo `JobMdcTest`: un job real contra WireMock en 127.0.0.1 que responde `400`, con su propio contexto (D317). Lee
+  las líneas ECS del hilo del job entre "launched" y "completed" y comprueba el `batchId` en todas las intermedias, que
+  el ERROR de la llamada lleva el `requestId` de `X-Request-Id` y de `ai_call_log` y `sourceRowNumber` 2, que ninguna
+  otra línea lleva `requestId` ni `sourceRowNumber`, que no aparece el `requestId` del hilo que lanzó el job y que el
+  hilo del job queda sin ninguna de las tres claves.
+- Aprobación del owner (2026-12-03): "Apruebo la rama B2 feat/NFR-08-job-mdc (NFR-08): BatchMdcListener con batchId en
+  beforeJob y su limpieza en afterJob, el requestId de cada llamada en HttpAiTriageClient.triage restaurado en un
+  finally, sourceRowNumber en RecordProcessor.process con el reflow del javadoc de l.31, el comentario de
+  application.yml l.84-85, el test JobMdcTest con su propio WireMock y contexto, sin herencia del requestId HTTP en el
+  hilo del job, las inyecciones I1 a I6, y la entrada en docs/CHANGELOG.md, con las decisiones D314 a D317."
+- Decisiones:
+  - D314: las claves del MDC son `batchId`, `requestId` y `sourceRowNumber`, como en `ai-service`. | Reversible: sí
+    | Aprobado por: owner.
+  - D315: el `requestId` de la llamada se pone en la entrada pública `triage()` (cubre circuito abierto y reintentos)
+    y se restaura el valor anterior. | Reversible: sí | Aprobado por: owner.
+  - D316: el hilo del job no hereda el `requestId` HTTP; lo fija `JobMdcTest`. | Reversible: sí | Aprobado por: owner.
+  - D317: `JobMdcTest` tiene su propio WireMock y su propio contexto: el servidor de `IngestionJobTriageTest` se para en
+    su `@AfterAll`, y el contexto de AC-20.3 solo recibe respuestas válidas, que no escriben nada dentro de la llamada.
+    | Reversible: sí | Aprobado por: owner.
+- Inyecciones (suite completa con `--rerun-tasks`): I1 sin `batchId`; I2 sin quitarlo en `afterJob`; I3 `requestId`
+  sin restaurar; I4 un `requestId` distinto del de `X-Request-Id`; I5 un `TaskDecorator` que copia el MDC de quien lanza
+  el job; I6 `sourceRowNumber` sin `finally`. Cada una hace fallar solo `JobMdcTest`; ninguna ejecución mostró un 53300.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — Script de evaluación (2026-12-04)
+- Rama `feat/FR-20-evaluate`, la tercera del plan del Sprint 7 (FR-20: AC-20.1, AC-20.2 y AC-20.4).
+  `uv run --project tools python scripts/evaluate.py --batch <id>` (`08` §3.5 paso 10) evalúa un lote `COMPLETED`
+  contra sus etiquetas y escribe `reports/eval-{fecha}-{proveedor}-{modelo}.md` con un `.json` al lado.
+  - La lógica está en `tools/evaluation.py`, solo con la biblioteca estándar. `scripts/evaluate.py` es un lanzador sin
+    lógica. No hay dependencias nuevas y la CI no cambia: el job `tools` ya cubre el código.
+  - Los datos salen solo de la API pública (`06` B.2, B.3 y las listas de B.4 y B.5, de 200 en 200). Las filas que no
+    están en correcciones ni en cuarentena se cuentan como `DIRECT`, después de comprobar que el lote está `COMPLETED`,
+    que las listas cuadran con sus conteos, que ninguna fila está en las dos y que las etiquetas son las de su
+    `sourceFilename`. Si algo falla, el script no escribe nada.
+  - La comparación es la de `Ac203MockEvaluationTest`: `correctedValue == clean_value`, con `clean_value` vacío y
+    `NULLIFY_TOKEN` como `null`, sin otra normalización.
+  - El costo sigue la fórmula de NFR-11 con los datos de B.3. Los precios entran por CLI con su fecha y son opcionales.
+    Si `calls`, `llmCalls` o los tokens son 0 o `null`, los promedios salen `n/a` y el costo "not calculated".
+  - El `.json` guarda solo lo que usa el cálculo. Un test regenera cada `reports/*.md` desde su `.json` y exige igualdad
+    byte a byte, recalcula métricas, matriz y costo, y compara las etiquetas guardadas con el archivo de su SHA-256.
+  - Un reporte del proveedor `mock` dice en una línea fija que no mide la calidad de un LLM.
+  - `tools/tests/conftest.py` bloquea la red salvo loopback, como en `ai-service`, y `test_network_guard.py` lo
+    comprueba.
+- Corrida única con el mock (D329), con `-p pipemend-eval --env-file .env.example` y `down -v` al terminar: lote
+  `bcfd3675-21a9-46c4-84b9-bb82ddc9009b`, 1000 leídas, 950 directas, 30 autocorregidas y 20 en cuarentena. El script
+  dio 1000/1000 filas con su resultado esperado, exactitud 36/36, 0/30 correcciones incorrectas, recall 30/30, 20/20 no
+  corregibles en cuarentena, 0 en la tabla limpia y 0/950 falsos positivos, lo mismo que exige AC-20.3. Uso de IA: 44
+  solicitudes sin caché, 6 aciertos de caché y 0 llamadas al LLM; costo "not calculated". El reporte
+  `reports/eval-2026-12-04-mock-mock-rules-v1.md` se publica tal como salió y el README lo enlaza.
+- Hallazgo: el commit del reporte es `v0.1-173-gd8e8edb`, sin "-dirty", porque `git describe --dirty` no cuenta los
+  archivos sin seguimiento y el código nuevo aún no estaba en git. El reporte no se regenera (corrida única).
+- Aprobación del owner (2026-12-04): "Apruebo la rama B3 feat/FR-20-evaluate (FR-20, AC-20.1, AC-20.2 y AC-20.4):
+  tools/evaluation.py con el lanzador scripts/evaluate.py, datos solo por la API pública, la regla de comparación de
+  Ac203MockEvaluationTest sin normalización nueva, precios opcionales por CLI con su fecha, el .json sin aiExplanation
+  ni summary con el test de regeneración byte a byte, el bloqueo de red en tools/tests/conftest.py con su test, la
+  línea del README, una única corrida con mock contra dirty-1k.labels.csv cuyo reporte se publica en reports/ si
+  coincide con AC-20.3, las inyecciones I1 a I10 y la entrada en docs/CHANGELOG.md, con las decisiones D318 a D329."
+  Precisiones del owner: promedios `n/a` y costo "no calculado" sin `llmCalls` o tokens, con su test y la inyección
+  I11; la línea fija del reporte del mock; una sola corrida con el mock, sin reintentos.
+- Decisiones:
+  - D318: datos solo por la API pública; `DIRECT` por complemento tras las comprobaciones. | Reversible: sí | Aprobado
+    por: owner.
+  - D319: la regla de comparación de `Ac203MockEvaluationTest`, citada en el código. | Reversible: sí | Aprobado por:
+    owner.
+  - D320: exactitud por campo; corrección incorrecta, recall y cuarentena por fila; falsos positivos sobre las filas sin
+    etiqueta; además, filas con su resultado y no corregibles en la tabla limpia (AC-20.3). | Reversible: sí | Aprobado
+    por: owner.
+  - D321: matriz por filas distintas de cada `defect_type`, más "(unlabelled)", con columnas `DIRECT`, `AUTO_CORRECTED`
+    correcta e incorrecta y una por motivo de cuarentena presente en los datos. | Reversible: sí | Aprobado por: owner.
+  - D322: costo de NFR-11 con `Decimal`; precios opcionales por CLI con `--prices-date`; ni precios ni modelos en el
+    código. | Reversible: sí | Aprobado por: owner.
+  - D323: proveedor, modelo y prompt desde `ai` de las correcciones o, sin ellas, desde `aiAnalysis.meta`; si hay más
+    de uno o ninguno, aborta. | Reversible: sí | Aprobado por: owner.
+  - D324: el `.json` lleva `meta`, las filas etiquetadas o no `DIRECT`, `metrics`, `matrix` y `cost`, sin
+    `aiExplanation`, `summary`, `rawPayload` ni `dirty_value`. | Reversible: sí | Aprobado por: owner.
+  - D325: test de regeneración byte a byte de cada reporte publicado. | Reversible: sí | Aprobado por: owner.
+  - D326: CLI de `08` §3.5 (`--batch`), con etiquetas derivadas de `sourceFilename` y salida en `reports/`; un reporte
+    publicado no se sobrescribe. | Reversible: sí | Aprobado por: owner.
+  - D327: bloqueo de red en `tools/tests/conftest.py` y acceso HTTP inyectado. | Reversible: sí | Aprobado por: owner.
+  - D328: el README enlaza cada reporte, y un test lo exige. | Reversible: sí | Aprobado por: owner.
+  - D329: una sola corrida con el mock, que coincide con AC-20.3. | Reversible: sí | Aprobado por: owner.
+- Inyecciones (pytest, ruff check, ruff format --check y mypy de `tools`; I10 solo sobre `test_network_guard.py`):
+  I1 la comparación siempre verdadera; I2 una fila sin listar no es `DIRECT`; I3 solo la primera página; I4 el costo
+  sin `llmCalls_promedio`; I5 la matriz sin un `defect_type`; I6 un número editado en el `.md` del mock; I7 sin la
+  equivalencia `""` → `null`; I8 con `strip` y minúsculas al comparar; I9 un lote no `COMPLETED` o etiquetas de otra
+  muestra; I10 sin el bloqueo de red; I11 los promedios sin guarda. Cada una hace fallar al menos un test.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `reports/eval-2026-12-04-mock-mock-rules-v1.md` y `.json`.
+
+## Sprint 7 — Evaluación con LLM real (2026-12-04)
+- Rama `chore/sprint-7-real-llm-eval`, la cuarta del plan del Sprint 7 (FR-20: AC-20.4; `08` casilla 49, que se marca
+  en el cierre). Sin cambios de código: solo el reporte generado por `scripts/evaluate.py`, la línea del README y esta
+  entrada.
+- Corrida única del owner (D330, D331): `LLM_PROVIDER=anthropic LLM_MODEL=claude-haiku-5-5 LLM_MAX_OUTPUT_TOKENS=2048`
+  por línea de comandos, en `-p pipemend-eval` con `down -v` al terminar; el `.env` no se editó ni se leyó. `/health`
+  dio `ok`, `anthropic` y `providerConfigured: true`; `/v1/info`, `claude-haiku-5-5` y `triage_v1`; `metrics/summary`,
+  `ai.llmCalls` = 44.
+- Lote `eb3916c3-4d1f-4202-8027-254e2bde478a`: 1000 leídas, 950 directas, 27 autocorregidas y 23 en cuarentena, todas
+  `AI_REVIEW_REQUIRED`. El script dio 997/1000 filas con su resultado esperado, exactitud 33/33, 0/27 correcciones
+  incorrectas, recall 27/30 (90 %, por encima del 80 % de OBJ-3), 20/20 no corregibles en cuarentena, 0 en la tabla
+  limpia y 0/950 falsos positivos. Uso de IA: 44 solicitudes sin caché, 6 aciertos de caché, 44 llamadas al LLM,
+  342 316 tokens de entrada y 26 128 de salida; latencia media 3378 ms y p95 6687 ms. Con precios de 0,10 USD de
+  entrada y 0,50 USD de salida por millón, tomados por el owner de la página oficial el 2026-12-04 (D333), el costo
+  estimado es 0,0473 USD. El reporte `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` se publica tal como salió
+  (D332) y el README lo enlaza (D335).
+- Duración del lote (D334, dato para NFR-10, sin evaluar aquí): `durationMs` 150 030 (150,0 s), frente a los 187,5 s de
+  la corrida 3 del Sprint 5.
+- Hallazgos (D332, nada se ajusta en esta rama):
+  - Las 3 filas `NULL_TOKEN_OPTIONAL` (41, 335 y 536, `customer_id` = `N/A`, esperado `NULLIFY_TOKEN`) acabaron en
+    cuarentena `AI_REVIEW_REQUIRED` sin corrección; `correctionsByOperation.NULLIFY_TOKEN` = 0. Son las 3 filas que
+    faltan en el recall y en las filas con su resultado. Van a cuarentena, el lado conservador: ninguna llegó mal a la
+    tabla limpia.
+  - Variabilidad residual (NFR-13): no medida, con una sola corrida (D331).
+- Aprobación del owner (2026-12-04): "Apruebo la rama B4 chore/sprint-7-real-llm-eval (FR-20, AC-20.4): una única
+  corrida mía con anthropic y claude-haiku-5-5, LLM_MAX_OUTPUT_TOKENS=2048 por línea de comandos, en -p pipemend-eval
+  con down -v, precios de la página oficial con su fecha, el reporte .md y .json publicados tal como salen del script,
+  la línea del README, las comprobaciones C1 y C2 y la entrada en docs/CHANGELOG.md, con las decisiones D330 a D335."
+  Precisión del owner: comprobar `/health`, `/v1/info` y `ai.llmCalls > 0` antes del script, y anotar el `durationMs`
+  junto a los 187,5 s del Sprint 5 sin evaluarlo.
+- Decisiones:
+  - D330: provider, modelo y tokens por línea de comandos, sin editar el `.env`; stack en `-p pipemend-eval` con
+    `down -v`. | Reversible: sí | Aprobado por: owner.
+  - D331: una sola corrida; NFR-13 queda sin medir. | Reversible: sí | Aprobado por: owner.
+  - D332: el reporte se publica tal cual, con sus errores; los hallazgos van aquí y no se ajusta nada. | Reversible: sí
+    | Aprobado por: owner.
+  - D333: precios de la página oficial el día de la corrida, con `--prices-date`; ninguno de memoria. | Reversible: sí
+    | Aprobado por: owner.
+  - D334: el `durationMs` se anota para NFR-10 sin evaluarlo en esta rama. | Reversible: sí | Aprobado por: owner.
+  - D335: una línea del README con el enlace al reporte real. | Reversible: sí | Aprobado por: owner.
+- Comprobaciones (suite completa de `tools`, con el archivo restaurado después): C1 un número editado en el `.md` real
+  y C2 sin el enlace del README; cada una hace fallar al menos un test.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` y `.json`.
+
+## Sprint 7 — Performance (2026-12-04)
+- Rama `chore/NFR-10-performance`, la quinta del plan del Sprint 7 (NFR-10; `08` casilla 54, que se marca en el
+  cierre). Solo medición, sin código ni ajustes (D336), dentro del *time-box* de 1,5 h.
+- Entorno: stack aparte con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000` en la misma línea de
+  `docker compose -p pipemend-perf --env-file .env.example up -d --build --wait` y `down -v` al terminar (D337);
+  proveedor `mock` (`:18000/health` dio `mock` antes de E1). Commit `4b2b711`; Intel Core i5-1135G7 (8 hilos), 15 GiB
+  de RAM, Docker 29.10.1. `jvm.memory.max` (`area:heap`) = 536 870 912 bytes: `-Xmx512m` aplicado.
+- Una corrida por escenario, en frío y en orden E1, E2, E3 sobre la misma base (D339). Extremo a extremo = de
+  `receivedAt` a `finishedAt` de B.2 (D338). Heap = pico de `jvm.memory.used` (`area:heap`) muestreado cada segundo
+  por actuator, aproximado (D341).
+
+  | # | Escenario | Objetivo | Medido | Cumple |
+  |---|---|---|---|---|
+  | E1 | `clean-10k.csv`, 0 % sucias | ≤ 20 s | 2,50 s (`durationMs` 2413); 10 000 directas | Sí |
+  | E2 | `dirty-10k.csv`, 5 % sucias, `mock` | ≤ 60 s | 7,28 s (`durationMs` 7263); 9500 / 300 / 200 | Sí |
+  | E3 | `clean-100k.csv`, 0 % sucias | ≤ 3 min | 18,37 s (`durationMs` 18 360); 100 000 directas | Sí |
+  | E4 | Respuesta de `POST /api/v1/ingestions` | ≤ 2 s | 0,201 s (E1), 0,029 s (E2), 0,114 s (E3); todas `RECEIVED` | Sí |
+  | E5 | `GET /api/v1/metrics/summary` con 100k registros | ≤ 1 s | global 0,033 / 0,031 / 0,033 s; con el `batchId` de E3 0,026 / 0,026 / 0,026 s | Sí |
+  | E6 | Heap ≤ 512 MB sin OOM | — | pico 117 558 344 bytes (≈ 112 MiB, E3); E1 ≈ 55 MiB, E2 ≈ 54 MiB; 0 `OutOfMemoryError` en los logs, `OOMKilled=false`, 0 reinicios | Sí |
+  | E7 | 1000 filas, 5 % sucias, LLM real | ≤ 3 min | 150,14 s (`durationMs` 150 030), de B4, sin nueva corrida (D340) | Sí |
+
+  - E2: cuarentena por motivo `AI_REVIEW_REQUIRED` 200 y el resto de motivos 0, incluido `AI_BUDGET_EXCEEDED`;
+    337 solicitudes de IA, por debajo del tope de 500.
+  - E5: al medir había 3 lotes `COMPLETED`, 119 800 filas en `sales_transaction` y 200 en `quarantine_record`
+    (120 000 leídas).
+- No medido: la variabilidad entre corridas (una sola por escenario); el pico real del heap entre muestras (E1 solo
+  tuvo 3 muestras); otra máquina.
+- Aprobación del owner (2026-12-04): "Apruebo la rama B5 chore/NFR-10-performance (NFR-10): solo medición con mock en
+  -p pipemend-perf --env-file .env.example con puertos alternos y down -v, escenarios E1 a E6 una vez cada uno con
+  clean-10k, dirty-10k y clean-100k, E7 con el dato de B4, muestreo de heap por actuator, sin ningún ajuste, resultados
+  reales en docs/CHANGELOG.md dentro del time-box de 1,5 h, con las decisiones D336 a D342." Precisiones del owner:
+  puertos alternos en la línea del `up`; `/health` con `mock` antes de E1; anotar `jvm.memory.max`; desglose de
+  cuarentena por motivo en E2; total de registros en la base en E5.
+- Decisiones:
+  - D336: solo medir, sin ajustes de chunk, índices ni pool. | Reversible: sí | Aprobado por: owner.
+  - D337: stack `-p pipemend-perf --env-file .env.example` con puertos alternos y `down -v`, con `mock`. | Reversible:
+    sí | Aprobado por: owner.
+  - D338: extremo a extremo de `receivedAt` a `finishedAt`, con `durationMs` al lado; la subida se mide en E4. |
+    Reversible: sí | Aprobado por: owner.
+  - D339: una corrida por escenario, en frío y en orden fijo, con el entorno anotado. | Reversible: sí | Aprobado por:
+    owner.
+  - D340: E7 reutiliza el dato de B4. | Reversible: sí | Aprobado por: owner.
+  - D341: pico de heap por muestreo de actuator cada segundo, más OOM en logs. | Reversible: sí | Aprobado por: owner.
+  - D342: resultados aquí; README y casilla 54 en el cierre del sprint. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — Cierre (2026-12-04)
+- Hecho (`07` §6): las cinco ramas del plan, todas mergeadas en `dev`.
+  - #78 invariante por muestra (NFR-06); #79 MDC del job (NFR-08); #80 script de evaluación y reporte del mock
+    (FR-20); #81 reporte con LLM real (FR-20, AC-20.4); #82 mediciones de NFR-10.
+- Casillas de `08` marcadas: 49 (reporte con LLM real), 54 (NFR-10, con los resultados en el README) y 55 (logs
+  correlacionables). La 42 queda abierta (D343): `IngestionJobTest.ac_13_1_cleanSampleLoadsEveryRowDirectAndPersistsTheBatchMetadata`
+  comprueba `read_count`, `direct_count` y `quarantined_count` de `clean-1k`, pero no `auto_corrected_count`, así que
+  la suma no queda verificada para esa muestra. `dirty-10k` y `raw-natural-2k` (`SampleInvariantTest`) y `dirty-1k`
+  (`Ac203MockEvaluationTest`, que compara la suma con `read_count`) sí la verifican; `drift-legacy-headers` no aplica,
+  porque su lote termina `REJECTED`. Cerrarla pide un cambio de test en otra rama.
+- Smoke de correlación de logs (D345), con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000` en la
+  línea de `docker compose -p pipemend-smoke --env-file .env.example up -d --build --wait` y `down -v` al terminar;
+  `:18000/health` dio `mock`. Lote de `dirty-1k.csv` `COMPLETED`, con 50 filas en `ai_call_log`.
+  - (a) 3 `request_id` de `ai_call_log` tomados al azar: cada uno aparece en exactamente una línea `http_request` de
+    `ai-service` (`path` `/v1/triage`) con el `batchId` del lote. Claves de esa línea: `batchId`, `event`,
+    `latencyMs`, `level`, `method`, `path`, `requestId`, `service`, `status` y `timestamp`.
+  - (b) El hilo `ingestion-1` del pipeline escribió 10 líneas JSON: 8 llevan el `batchId` del lote y las 2 restantes
+    son "Job … launched" y "Job … completed", que van antes de `beforeJob` y después de `afterJob` (entrada "Sprint 7 —
+    MDC del job"). Ninguna lleva `requestId`: con mock `triage()` no registra WARN ni ERROR (`HttpAiTriageClient`,
+    D317).
+  - (c) El `requestId` del pipeline en las llamadas fallidas lo comprueba
+    `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId`.
+- README: la sección Status pasa a Sprint 7 de 8 (`v0.7`) con una línea de resultados de NFR-10, incluidos los 150 s con
+  LLM real en `dirty-1k`. No dice "todos los Must": eso es la casilla 35 y se verifica en el recorrido del DoD del
+  Sprint 8 (D346).
+- Horas reales (mismo método que los cierres anteriores: días con actividad en git × 2,5 h): 2 días (2 y 4 de
+  diciembre), ≈ 5 h, frente a las ≈ 9,5 h del plan ajustado. El 4 se queda claramente corto: tuvo cuatro ramas.
+  Acumulado S1-S7: ≈ 105 h (D347).
+- Hallazgos:
+  - `NULLIFY_TOKEN` con el LLM real varía entre corridas del mismo archivo: 3 correcciones en la corrida 3 del Sprint 5
+    ("Sprint 5 — Prueba manual con LLM real") y 0 en B4, donde las 3 filas `NULL_TOKEN_OPTIONAL` acabaron en
+    cuarentena. NFR-13 sigue sin medir con más de una corrida por configuración.
+- Pendientes (D348), que se arreglan solo si una rama toca esos archivos o con su propio plan:
+  - Casilla 42: falta comprobar `auto_corrected_count` (o la suma) de `clean-1k`.
+  - `AiServiceHealthIndicator`: un `200` con el cuerpo vacío escapa del `catch` (nota del owner del 2026-11-29).
+  - `NULLIFY_TOKEN` con Haiku: cambiar el prompt pediría `triage_v2` (🔴), nunca editar `triage_v1`.
+  - NFR-13: variabilidad residual sin medir.
+  - `git describe --dirty` no cuenta los archivos sin seguimiento (entrada "Sprint 7 — Script de evaluación").
+  - `git describe` sale `v0.1-N` en `dev` porque los tags `v0.2` a `v0.6` están en commits de `main` que `dev` no
+    alcanza; el campo commit de los reportes lleva el hash correcto.
+- Punto de control "Inicio del Sprint 8" (`07` §4 bis, "cualquier Must pendiente"): se evalúa en el plan del Sprint 8
+  con la revisión de los Must (D349).
+- Decisión del owner (2026-12-04): "Apruebo docs/sprint-7-close: la entrada "Sprint 7 — Cierre" en docs/CHANGELOG.md
+  con las ramas #78 a #82, horas por fecha de commit (2 y 4 de diciembre) ≈ 5 h con la nota de que el 4 se queda corto
+  y acumulado ≈ 105 h, los hallazgos y pendientes; las casillas 42, 49, 54 y 55 de docs/08 con su evidencia (42 y 55
+  solo si se confirman); el smoke de correlación de logs con mock en -p pipemend-smoke --env-file .env.example con
+  puertos alternos y down -v; y el cambio de la sección Status del README.md con la línea de resultados de NFR-10, sin
+  afirmar todos los Must; con las decisiones D343 a D349." Precisiones del owner: el smoke comprueba (a), (b) y (c) en
+  lugar del `requestId` en el pipeline con mock; la línea del README incluye los 150 s con LLM real; `NULLIFY_TOKEN`
+  como variabilidad y el pendiente de `git describe` con los tags en `main`.
+- Decisiones:
+  - D343: la casilla 42 se marca solo si los tests comprueban la suma en cada muestra; `clean-1k` no la comprueba y la
+    casilla queda abierta. | Reversible: sí | Aprobado por: owner.
+  - D344: resultados de NFR-10 en el README ya, para marcar la casilla 54. | Reversible: sí | Aprobado por: owner.
+  - D345: casilla 55 con `JobMdcTest` y el smoke (a) y (b). | Reversible: sí | Aprobado por: owner.
+  - D346: README Status en `v0.7` sin afirmar todos los Must. | Reversible: sí | Aprobado por: owner.
+  - D347: horas por fecha de commit (2 y 4 de diciembre). | Reversible: sí | Aprobado por: owner.
+  - D348: los pendientes se arrastran tal cual. | Reversible: sí | Aprobado por: owner.
+  - D349: el punto de control del Sprint 8 se evalúa en su plan. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/08-definition-of-done.md`. `README.md` (sección Status), nombrado en la frase.
