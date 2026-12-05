@@ -3075,3 +3075,50 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   ni relajar aserciones.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/08-definition-of-done.md`.
+
+## Sprint 8 — Pureza del validador (2026-12-05)
+- Rama `test/FR-06-validator-purity` (C1b; AC-06.4, hueco de la revisión de los Must). Dos clases de test nuevas, sin
+  código de producción, sin dependencias nuevas y sin tocar tests existentes:
+  - `ValidatorPurityTest.ac_06_4_theValidatorDependsOnlyOnItsSchemaAndItsClock`: por reflexión, un único constructor
+    `(SchemaDefinition, Clock)`, campos de instancia solo `SchemaDefinition`, `Clock` o `Map` y ninguna anotación. Escanea
+    con el JDK el bytecode del paquete `validation`, localizado desde `Validator.class` (el directorio de tests tiene el
+    mismo paquete y sus clases sí usan `java/nio`), exige que lo escaneado sean `ErrorCode`, `Text`, `Validator`,
+    `Violation` y `Whitespace` (anidadas incluidas), para que nunca pase en vacío, y que ninguna clase referencie
+    `java/io`, `java/nio`, `java/net`, `java/sql`, `javax/sql`, Spring, `System`, `Random`, `Thread` ni `SchemaLoader`
+    (D363, D367).
+  - `ValidatorPurityTest.ac_06_4_theSameClockGivesTheSameViolations`: dos instancias con el mismo reloj dan las mismas
+    violaciones en las 1998 filas parseadas de `clean-1k.csv` y `dirty-1k.csv` (leídas con `RawRecordReader` y el mapeo de
+    `SampleValidationTest`, cuyos helpers privados se repiten porque no se tocan tests existentes; nunca las etiquetas),
+    y la primera las repite en orden inverso. La fila con la fecha un segundo después del reloj, que `ac_06_7` ya da como
+    `OUT_OF_RANGE`, es válida con un reloj dos días posterior: el `Clock` inyectado es la única fuente de tiempo (D364).
+  - `ValidatorWiringTest.ac_06_4_theRevalidationUsesTheSameValidatorAsTheFirstValidation`, con el contexto de AC-20.3:
+    un único bean `Validator`, singleton, y es el campo `validator` del bean `CorrectionApplier`. `RecordProcessor`
+    (`@StepScope`) recibe ese único bean por tipo; no se comprueba sobre su instancia (D365).
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, `LocalDateTime.now()` en lugar de `now(clock)`: `ValidatorPurityTest.ac_06_4_theSameClockGivesTheSameViolations`
+    y `ValidatorTest.ac_06_7_theUpperDateBoundComesFromTheClock`.
+  - I2, una llamada a `java.nio.file.Files.exists` en `validate`: `ValidatorPurityTest.ac_06_4_theValidatorDependsOnlyOnItsSchemaAndItsClock`.
+  - I3, un `Set` de registros ya vistos que devuelve la lista vacía la segunda vez: 19 tests, entre ellos los dos de
+    `ValidatorPurityTest` y tests de `AdversarialSuiteTest`, `AiBudgetTest`, `IngestionJobTriageTest`,
+    `RecordProcessorTest` y `TriageRequestContractTest`.
+  - I4, `correctionApplier` con su propio `new Validator(schema, Clock.systemUTC())`:
+    `ValidatorWiringTest.ac_06_4_theRevalidationUsesTheSameValidatorAsTheFirstValidation`.
+- Suite limpia: 870 tests, 0 fallos (867 + 3); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1b test/FR-06-validator-purity (AC-06.4): ValidatorPurityTest
+  con la reflexión del constructor y los campos, el escaneo del bytecode del paquete validation solo con el JDK, el
+  mismo resultado con el mismo Clock sobre clean-1k y dirty-1k y la fecha relativa al reloj; ValidatorWiringTest con el
+  contexto de AC-20.3 comprobando un único Validator singleton que es el de CorrectionApplier; sin código de
+  producción, sin dependencias nuevas ni tests existentes cambiados; las inyecciones I1 a I4 con la suite completa
+  --rerun-tasks y la entrada en docs/CHANGELOG.md, con las decisiones D363 a D367." Precisiones del owner: el
+  directorio desde `Validator.class` con las cinco clases exigidas; las filas con `RawRecordReader` y sin etiquetas; lo
+  nuevo de la fecha es el reloj posterior; todos los tests que falla cada inyección.
+- Decisiones:
+  - D363: pureza por reflexión y escaneo del bytecode con el JDK. | Reversible: sí | Aprobado por: owner.
+  - D364: determinismo con dos instancias, orden inverso y fecha relativa al reloj. | Reversible: sí | Aprobado por:
+    owner.
+  - D365: el mismo componente, en el contexto real sobre `CorrectionApplier`. | Reversible: sí | Aprobado por: owner.
+  - D366: clases nuevas con `ac_06_4` en el nombre. | Reversible: sí | Aprobado por: owner.
+  - D367: `SchemaLoader` en la lista prohibida; el resto del paquete `schema` son datos. | Reversible: sí | Aprobado
+    por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
