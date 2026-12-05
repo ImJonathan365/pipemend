@@ -62,6 +62,7 @@ Contributors — human or AI agent — should read [AGENTS.md](AGENTS.md) and
 **Sprint 6 of 8 completed (v0.6: metrics, quarantine and corrections queries, OpenAPI docs and packaged samples; JSON input and schema drift were cut, see [docs/02](docs/02-requisitos-funcionales.md))** ([plan](docs/07-plan-de-sprints.md)).
 The full README (architecture diagram, 5-minute demo, evaluation results against ground truth,
 known limitations and roadmap) is a Sprint 8 deliverable.
+Evaluation reports: [mock provider on dirty-1k](reports/eval-2026-12-04-mock-mock-rules-v1.md).
 
 ## Dataset and license
 
