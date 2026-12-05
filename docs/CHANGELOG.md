@@ -3122,3 +3122,46 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
     por: owner.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Chunk y escritura por lotes (2026-12-05)
+- Rama `test/FR-13-chunk-batch-write` (C1c; AC-13.2, hueco de la revisión de los Must). Dos clases de test nuevas, sin
+  código de producción, sin dependencias nuevas y sin tocar tests existentes:
+  - `BatchWriteTest.ac_13_2_eachTableOfAChunkIsWrittenWithOneJdbcBatch`, con el contexto de `ProcessedRecordWriterTest`:
+    el `DataSource` real detrás de un `java.lang.reflect.Proxy` que solo cuenta las llamadas de cada `PreparedStatement`
+    de un `INSERT` y delega todo sin cambios (`getMetaData`, `unwrap`, `close`...). Un chunk de 100 registros (80
+    directos, 10 autocorregidos con una corrección cada uno y 10 en cuarentena, procesados con el `RecordProcessor` y el
+    `CorrectionApplier` reales) pasa por `ProcessedRecordWriter` con los tres writers reales. Para `sales_transaction`
+    (90), `correction_log` (10) y `quarantine_record` (10): un `prepareStatement`, tantos `addBatch` como filas, un
+    `executeBatch` y ningún `executeUpdate`, `execute` ni `executeLargeUpdate`; las filas están en el PostgreSQL real
+    (D368, D369).
+  - `ChunkSizeTest.ac_13_2_theRecordsStepCommitsInChunksOfOneHundred`, con el contexto de AC-20.3: `pipemend.chunk-size`
+    vale 100 en el contexto; `clean-1k` por el job real; la `StepExecution` de `processRecordsStep` es de
+    `ChunkOrientedStep` (`batch.stepType`), con `readCount` y `writeCount` 1000, 0 rollbacks y `commitCount` 10 (D370).
+    La regla sale de `spring-batch-core` 6.0.5, `org.springframework.batch.core.step.item.ChunkOrientedStep`:
+    `processNextChunk` usa `processChunkSequentially` sin `TaskExecutor`, que llama a
+    `stepExecution.incrementCommitCount()` tras `writeChunk` y vuelve antes de contar cuando `readChunk` devuelve un
+    chunk vacío (la lectura final de `null`). 1000 filas en chunks de 100 son 10 commits.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, `${PIPELINE_CHUNK_SIZE:1000}` en `application.yml`: `ChunkSizeTest` (por la aserción de la propiedad),
+    `AiBudgetTest.ac_08_6_aRestartGetsNoNewBudget` e `IngestionJobTest.ac_04_4_aRestartAfterAFailedChunkResumesWithoutDuplicates`.
+  - I2, `sales_transaction` escrita fila a fila (un chunk de un elemento por fila): `BatchWriteTest`.
+  - I3, lo mismo con `quarantine_record`: `BatchWriteTest`.
+  - I4, `.chunk(50)` en `IngestionJobConfiguration` con la propiedad intacta en 100: `ChunkSizeTest`, por `commitCount`
+    ("expected: 10L but was: 20L", comprobado aparte con solo ese test).
+- Suite limpia: 872 tests, 0 fallos (870 + 2); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1c test/FR-13-chunk-batch-write (AC-13.2): BatchWriteTest con un
+  Proxy del JDK que solo cuenta sobre el DataSource real y los tres writers reales, exigiendo un executeBatch por tabla y
+  chunk; ChunkSizeTest con el contexto de AC-20.3, la propiedad en 100 y la StepExecution de processRecordsStep sobre
+  clean-1k con el commitCount fijado citando la regla de Spring Batch 6; sin código de producción, sin dependencias
+  nuevas ni tests existentes cambiados; las inyecciones I1 a I3 con la suite completa --rerun-tasks y la entrada en
+  docs/CHANGELOG.md, con las decisiones D368 a D371." Precisiones del owner: la inyección I4 (`.chunk(50)`); al menos 2
+  filas de cada tipo en el chunk; el proxy delega todo lo que no cuenta; la clase y el método de Spring Batch 6 citados.
+- Decisiones:
+  - D368: lotes JDBC demostrados con un `Proxy` del JDK que cuenta y delega, sobre el `DataSource` real. | Reversible: sí
+    | Aprobado por: owner.
+  - D369: se comprueban los tres writers del chunk. | Reversible: sí | Aprobado por: owner.
+  - D370: chunk de 100 con la `StepExecution` real y la regla de `ChunkOrientedStep` citada. | Reversible: sí |
+    Aprobado por: owner.
+  - D371: clases nuevas con `ac_13_2` en el nombre. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
