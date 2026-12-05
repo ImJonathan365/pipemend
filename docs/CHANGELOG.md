@@ -3271,3 +3271,59 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠 `AGENTS.md`,
   🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — CI: imágenes y secretos (2026-12-05)
+- Rama `ci/sprint-8-ci` (C3; NFR-01, NFR-14; casilla 58 de `08`). Dos jobs nuevos en `.github/workflows/ci.yml`, en
+  paralelo con los existentes; `permissions: contents: read` sin cambios, sin secrets nuevos y sin tocar ningún paso:
+  - `compose-images` (D383): `docker compose --env-file .env.example build`. Construye las imágenes de `ai-service` y
+    `pipeline-service` desde un checkout limpio, sin levantar nada y sin leer ningún `.env`.
+  - `secrets` (D384, D385): checkout con `fetch-depth: 0`; el binario oficial de `gitleaks` v8.30.1
+    (`gitleaks_8.30.1_linux_x64.tar.gz`) se descarga en `$RUNNER_TEMP`, se verifica con `sha256sum -c` contra
+    `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, tomado de
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt (comprobado contra el
+    archivo descargado), se extrae fuera del checkout y se ejecuta `gitleaks git --redact --no-banner --exit-code 1 .`
+    con la configuración por defecto, sin allowlist. Sin `gitleaks-action`: con un repo personal no pediría licencia,
+    pero usaría `GITHUB_TOKEN` y sería una action de terceros más.
+- Pruebas en local, con el script del paso leído del propio `ci.yml` (D387); de `gitleaks` solo conteos:
+  - Línea base sobre el repo: código 0, 168 commits escaneados, 0 hallazgos.
+  - G1, repo desechable del scratchpad (`git init`, fuera del proyecto, sin remoto) con un token falso de forma `ghp_`
+    generado al momento: código 1, 1 hallazgo.
+  - G2, el checksum alterado: `sha256sum -c` falla y no se ejecuta nada.
+  - G3, el token falso entra en un commit y se borra en el siguiente (no está en `HEAD`): código 1, 1 hallazgo; escanea
+    el historial, no solo `HEAD`.
+  - Los repos desechables se borran al terminar. Sin `--verbose` el log no muestra ningún detalle del hallazgo; con
+    `--redact`, tampoco lo mostraría si se añadiera.
+  - D1, `RUN false` al final de `ai-service/Dockerfile`, y D2, lo mismo en `pipeline-service/Dockerfile`: el build falla
+    en ambos ("failed to solve"). Build limpio: código 0. En local con `-p pipemend-ci` para no sobrescribir las imágenes
+    del owner; las imágenes `pipemend-ci-*` se borran después y las del owner siguen intactas.
+- Hallazgo sobre los commits escaneados: `gitleaks git` no cuenta los merges. En este repo, 168 commits escaneados
+  frente a `git rev-list --count HEAD` = 250 y `git rev-list --no-merges --count HEAD` = 168. En G3 contó 2 de 3: el
+  commit que solo borra el archivo no entra en la cuenta. La comprobación del log del job tras el push se hace contra
+  `git rev-list --no-merges --count HEAD` del PR, no contra `--count`.
+- El build en frío de `pipeline-service` (Gradle dentro de la imagen, sin caché) tardó más de 10 minutos en local; en la
+  CI se mide tras el push (D389).
+- Casilla 58 marcada (D388). La 59 ("CI verde en la rama principal") se marca en C7, cuando la ejecución de CI en `main`
+  sobre un merge que incluya estos jobs salga en verde, comprobado con `gh run list --branch main --workflow CI` en
+  solo lectura y citando su id.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C3 ci/sprint-8-ci (NFR-14, NFR-01; casilla 58): en
+  .github/workflows/ci.yml, un job compose-images con docker compose --env-file .env.example build sin levantar servicios
+  ni leer .env, y un job secrets con checkout fetch-depth: 0 y el binario oficial de gitleaks v8.30.1 con sha256 fijado
+  y verificado, ejecutado como gitleaks git --redact --no-banner --exit-code 1; permissions: contents: read sin cambios,
+  sin secrets nuevos ni pasos quitados; la línea base local en modo git con --redact; las pruebas D1, D2, G1 y G2 en
+  local (secreto falso solo en un repo desechable del scratchpad, sin push); la casilla 58 de docs/08 y la entrada en
+  docs/CHANGELOG.md, con la casilla 59 para C7; con las decisiones D383 a D389." Precisiones del owner: G3 (secreto
+  borrado en un commit posterior); el binario en `$RUNNER_TEMP`; la URL del `checksums.txt`; solo conteos de `gitleaks`.
+- Decisiones:
+  - D383: job `compose-images` sin levantar servicios ni `.env`. | Reversible: sí | Aprobado por: owner.
+  - D384: binario oficial de `gitleaks` v8.30.1 con sha256 fijado y verificado, sin actions nuevas. | Reversible: sí |
+    Aprobado por: owner.
+  - D385: job `secrets` con `fetch-depth: 0`, `--redact` y la configuración por defecto. | Reversible: sí | Aprobado
+    por: owner.
+  - D386: permisos, secrets y pasos existentes sin cambios. | Reversible: sí | Aprobado por: owner.
+  - D387: pruebas de fallo en local, el secreto falso solo en repos desechables del scratchpad. | Reversible: sí |
+    Aprobado por: owner.
+  - D388: casilla 58 aquí; la 59 en C7. | Reversible: sí | Aprobado por: owner.
+  - D389: sin caché de buildx por ahora; se mide la duración tras el push. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠
+  `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.

@@ -55,7 +55,7 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 - [x] Logs JSON con `batchId` y `requestId` correlacionables entre ambos servicios. Test: `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId` (el `requestId` de una llamada fallida en el log del pipeline es el de `X-Request-Id` y `ai_call_log`). Smoke con mock (`CHANGELOG.md`, "Sprint 7 — Cierre"): cada `request_id` de `ai_call_log` muestreado sale en la línea `http_request` de `ai-service` con el `batchId` del lote, que llevan también las líneas del job en el pipeline. Con mock la llamada no registra WARN ni ERROR, así que el pipeline no escribe el `requestId` en ese caso. <!-- owner, 2026-12-04 -->
 - [ ] `/actuator/health`, `/health`, `/v1/info` operativos.
 - [x] Cobertura ≥ 70 % global por servicio; ≥ 90 % en validación, política y verificadores. Exigida en la CI (NFR-16, que suma el transformador): `jacocoTestCoverageVerification` en `pipeline-service` (global 98,2 %; `validation`, `policy`, `verifiers` y `transform` ≥ 97,4 %) y `pytest --cov-fail-under=70` más `rules.py` ≥ 90 % en `ai-service` (99,6 % y 100 %). <!-- owner, 2026-12-05 -->
-- [ ] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente).
+- [x] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente). `gitleaks` v8.30.1 en modo git con `--redact`: 0 hallazgos en local (C0 y C3, 168 commits sin merge) y job `secrets` de la CI sobre todo el historial (`fetch-depth: 0`). <!-- owner, 2026-12-05 -->
 - [ ] CI verde en la rama principal.
 
 ### 3.4 Documentación y presentación
