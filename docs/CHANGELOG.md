@@ -3205,3 +3205,69 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
     Aprobado por: owner.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Cobertura en la CI (2026-12-05)
+- Rama `ci/NFR-16-coverage` (C2; NFR-16, casilla 57 de `08`). Los umbrales de NFR-16 pasan a ser obligatorios en la CI
+  (D375): líneas ≥ 70 % en cada servicio y ≥ 90 % en `validation`, `policy`, `verifiers` y `transform` (la casilla 57
+  no nombra el transformador; NFR-16 sí, y manda), más `app/domain/rules.py` ≥ 90 % en `ai-service`.
+  - `pipeline-service/build.gradle.kts`: plugin `jacoco` de Gradle 9.8.0 con `toolVersion` 0.8.15 fijada (la de C0, con
+    soporte de Java 25), `test` `finalizedBy(jacocoTestReport)` con XML y `jacocoTestCoverageVerification` con dos
+    reglas de `LINE`: el conjunto ≥ 0,70 y `PACKAGE` con los cuatro paquetes por nombre exacto, sin comodines, ≥ 0,90
+    (D376). Sin exclusiones (D379). La verificación lleva `dependsOn(tasks.test)`: sin él, si falta
+    `build/jacoco/test.exec` las reglas se saltan en lugar de fallar, y la puerta saldría verde sin comprobar nada.
+  - `ai-service`: `pytest-cov==7.1.0` en el grupo `dev` (arrastra `coverage==7.18.0`, en `uv.lock`; la imagen no lo
+    lleva, usa `--no-dev`) (D377). No va en `addopts`: las corridas parciales en local no cambian.
+  - `.github/workflows/ci.yml` (D378): paso nuevo "Coverage (JaCoCo)" tras "Test" en `pipeline-service`; en
+    `ai-service`, "Test" pasa a `uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=70` y un paso nuevo
+    "Coverage of rules.py" ejecuta `uv run coverage report --include=app/domain/rules.py --fail-under=90`. Ningún paso
+    se quita ni se relaja.
+  - `.gitignore` ignora `.coverage`; `AGENTS.md` lleva los comandos de cobertura, iguales a los de la CI (D380).
+- Comprobado en local con el `dependsOn`:
+  - Tras `./gradlew test`, `./gradlew jacocoTestCoverageVerification` sale con `:test`, `:jacocoTestReport` y la
+    verificación UP-TO-DATE en 0,8 s: el paso de cobertura de la CI no repite los tests.
+  - Con `rm -rf build/jacoco`, `./gradlew jacocoTestCoverageVerification` ejecuta `:test`, verifica y vuelve a escribir
+    `test.exec` (104 s): ya no se salta.
+  - J1 con `./gradlew jacocoTestCoverageVerification` solo: ejecuta `:test` y falla con "Rule violated for package
+    com.pipemend.pipeline.validation: lines covered ratio is 0.85, but expected minimum is 0.90".
+  - `./gradlew test --rerun-tasks` tarda 97 s sin JaCoCo y 109 s con él.
+- Cobertura medida en esta rama: `pipeline-service` 2498 / 2545 (98,2 %); `validation` 171 / 174 (98,3 %); `policy`
+  139 / 140 (99,3 %); `verifiers` 259 / 266 (97,4 %); `transform` 19 / 19 (100 %); `ai-service` 944 / 948 (99,58 %);
+  `rules.py` 32 / 32 (100 %).
+- Inyecciones con los comandos de la CI, archivo restaurado después (D381):
+  - J1, 25 líneas sin tests en `Validator.java`: "Rule violated for package com.pipemend.pipeline.validation: lines
+    covered ratio is 0.85, but expected minimum is 0.90". El primer intento, con una clase nueva en el paquete, falló
+    antes por `ValidatorPurityTest`, que exige exactamente sus cinco clases.
+  - J2, una clase con 3 líneas sin tests en `transform`: "Rule violated for package com.pipemend.pipeline.transform:
+    lines covered ratio is 0.76, but expected minimum is 0.90".
+  - J3, el mínimo global a 0,99 solo en la inyección: "Rule violated for bundle pipeline-service: lines covered ratio is
+    0.98, but expected minimum is 0.99".
+  - P1, una función de 5 líneas sin tests en `rules.py`: el paso "Test" pasa (99,06 % global) y "Coverage of rules.py"
+    sale con código 2 (`rules.py` 33 / 38, 87 %).
+  - P2, `--cov-fail-under=99.9` solo en la inyección: "FAIL Required test coverage of 99.9% not reached. Total coverage:
+    99.58%".
+- Corrida limpia de los pasos de ambos jobs: `spotlessCheck`, imagen de test, `./gradlew test`, `jacocoTestCoverageVerification`
+  y `bootJar`; `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy app`, `pytest` con cobertura (99,58 %) y
+  `rules.py` (100 %). Todo limpio.
+- Casilla 57 marcada.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C2 ci/NFR-16-coverage (NFR-16, casilla 57): el plugin jacoco de
+  Gradle con toolVersion 0.8.15 y jacocoTestCoverageVerification (LINE global ≥ 0,70; validation, policy, verifiers y
+  transform ≥ 0,90); pytest-cov==7.1.0 como dependencia de desarrollo en ai-service con --cov-fail-under=70 en el paso
+  Test y un paso para rules.py ≥ 90; un paso nuevo de cobertura en el job de pipeline-service en
+  .github/workflows/ci.yml sin quitar pasos ni bajar umbrales; sin exclusiones; los comandos en AGENTS.md; las
+  inyecciones J1 a J3 y P1 a P2 con los comandos de la CI; la casilla 57 de docs/08 y la entrada en docs/CHANGELOG.md,
+  con las decisiones D375 a D382." Precisiones del owner: comprobar que el paso de cobertura no repite los tests;
+  `.coverage` en `.gitignore`; `includes` por nombre exacto; el mensaje de J1 y los tiempos de `./gradlew test`; antes
+  del commit, `dependsOn(tasks.test)` en la verificación para que nunca se salte sin `test.exec`.
+- Decisiones:
+  - D375: umbrales de NFR-16, transformador incluido, más `rules.py` ≥ 90 %. | Reversible: sí | Aprobado por: owner.
+  - D376: JaCoCo 0.8.15 con el plugin de Gradle y contador `LINE`. | Reversible: sí | Aprobado por: owner.
+  - D377: `pytest-cov==7.1.0` de desarrollo. | Reversible: sí | Aprobado por: owner.
+  - D378: un paso nuevo en Java; "Test" más estricto y un paso para `rules.py` en `ai-service`. | Reversible: sí |
+    Aprobado por: owner.
+  - D379: sin exclusiones. | Reversible: sí | Aprobado por: owner.
+  - D380: los comandos de cobertura en `AGENTS.md`. | Reversible: sí | Aprobado por: owner.
+  - D381: demostración con inyecciones locales y los comandos de la CI. | Reversible: sí | Aprobado por: owner.
+  - D382: `tools` queda fuera. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠 `AGENTS.md`,
+  🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.

@@ -3,6 +3,7 @@ plugins {
 	id("org.springframework.boot") version "4.1.1"
 	id("io.spring.dependency-management") version "1.1.7"
 	id("com.diffplug.spotless") version "8.10.3"
+	jacoco
 }
 
 group = "com.pipemend"
@@ -59,6 +60,48 @@ tasks.withType<Test> {
         "../ai-service/pyproject.toml",
         "../ai-service/uv.lock",
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("aiServiceSources")
+}
+
+// NFR-16: pinned so a Gradle upgrade cannot change the agent unnoticed; 0.8.15 supports Java 25.
+jacoco {
+    toolVersion = "0.8.15"
+}
+
+tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    reports {
+        xml.required = true
+    }
+}
+
+// NFR-16 line coverage: 70 % for the service, 90 % for each package its table names. No exclusions.
+tasks.jacocoTestCoverageVerification {
+    // Without it a missing build/jacoco/test.exec skips the rules instead of failing them.
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+        rule {
+            element = "PACKAGE"
+            includes = listOf(
+                "com.pipemend.pipeline.validation",
+                "com.pipemend.pipeline.policy",
+                "com.pipemend.pipeline.verifiers",
+                "com.pipemend.pipeline.transform",
+            )
+            limit {
+                counter = "LINE"
+                minimum = "0.90".toBigDecimal()
+            }
+        }
+    }
 }
 
 spotless {

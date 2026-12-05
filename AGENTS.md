@@ -72,5 +72,7 @@ Commands:
   # Gradle Kotlin DSL, Java 25 toolchain (ADR-0006). The AC-20.3 test needs that image and fails without it;
   # rebuild it after any ai-service change.
 - AI tests: `cd ai-service && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy app`
+- Coverage (NFR-16, as CI): `cd pipeline-service && ./gradlew test jacocoTestCoverageVerification`;
+  `cd ai-service && uv run pytest --cov=app --cov-fail-under=70 && uv run coverage report --include=app/domain/rules.py --fail-under=90`
 - Dataset tools: `cd tools && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy .`
 - Dataset prep: `uv run --project tools python tools/download_dataset.py all`   # docs/10 §2
