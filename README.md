@@ -59,7 +59,10 @@ Contributors — human or AI agent — should read [AGENTS.md](AGENTS.md) and
 
 ## Status
 
-**Sprint 6 of 8 completed (v0.6: metrics, quarantine and corrections queries, OpenAPI docs and packaged samples; JSON input and schema drift were cut, see [docs/02](docs/02-requisitos-funcionales.md))** ([plan](docs/07-plan-de-sprints.md)).
+**Sprint 7 of 8 completed (v0.7: evaluation script and reports, per-job log correlation and NFR-10 measurements; JSON input and schema drift were cut, see [docs/02](docs/02-requisitos-funcionales.md))** ([plan](docs/07-plan-de-sprints.md)).
+Performance (NFR-10, one laptop run, [details](docs/CHANGELOG.md)): 10k clean rows in 2.5 s, 10k rows with 5 % dirty
+(`mock`) in 7.3 s, 100k clean rows in 18.4 s, and 1000 rows with 5 % dirty against a real LLM (`claude-haiku-5-5`)
+in 150 s; heap peak about 112 MiB under `-Xmx512m`.
 The full README (architecture diagram, 5-minute demo, evaluation results against ground truth,
 known limitations and roadmap) is a Sprint 8 deliverable.
 Evaluation reports: [mock provider on dirty-1k](reports/eval-2026-12-04-mock-mock-rules-v1.md),

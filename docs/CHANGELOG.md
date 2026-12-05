@@ -2908,3 +2908,66 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - D342: resultados aquí; README y casilla 54 en el cierre del sprint. | Reversible: sí | Aprobado por: owner.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 7 — Cierre (2026-12-04)
+- Hecho (`07` §6): las cinco ramas del plan, todas mergeadas en `dev`.
+  - #78 invariante por muestra (NFR-06); #79 MDC del job (NFR-08); #80 script de evaluación y reporte del mock
+    (FR-20); #81 reporte con LLM real (FR-20, AC-20.4); #82 mediciones de NFR-10.
+- Casillas de `08` marcadas: 49 (reporte con LLM real), 54 (NFR-10, con los resultados en el README) y 55 (logs
+  correlacionables). La 42 queda abierta (D343): `IngestionJobTest.ac_13_1_cleanSampleLoadsEveryRowDirectAndPersistsTheBatchMetadata`
+  comprueba `read_count`, `direct_count` y `quarantined_count` de `clean-1k`, pero no `auto_corrected_count`, así que
+  la suma no queda verificada para esa muestra. `dirty-10k` y `raw-natural-2k` (`SampleInvariantTest`) y `dirty-1k`
+  (`Ac203MockEvaluationTest`, que compara la suma con `read_count`) sí la verifican; `drift-legacy-headers` no aplica,
+  porque su lote termina `REJECTED`. Cerrarla pide un cambio de test en otra rama.
+- Smoke de correlación de logs (D345), con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000` en la
+  línea de `docker compose -p pipemend-smoke --env-file .env.example up -d --build --wait` y `down -v` al terminar;
+  `:18000/health` dio `mock`. Lote de `dirty-1k.csv` `COMPLETED`, con 50 filas en `ai_call_log`.
+  - (a) 3 `request_id` de `ai_call_log` tomados al azar: cada uno aparece en exactamente una línea `http_request` de
+    `ai-service` (`path` `/v1/triage`) con el `batchId` del lote. Claves de esa línea: `batchId`, `event`,
+    `latencyMs`, `level`, `method`, `path`, `requestId`, `service`, `status` y `timestamp`.
+  - (b) El hilo `ingestion-1` del pipeline escribió 10 líneas JSON: 8 llevan el `batchId` del lote y las 2 restantes
+    son "Job … launched" y "Job … completed", que van antes de `beforeJob` y después de `afterJob` (entrada "Sprint 7 —
+    MDC del job"). Ninguna lleva `requestId`: con mock `triage()` no registra WARN ni ERROR (`HttpAiTriageClient`,
+    D317).
+  - (c) El `requestId` del pipeline en las llamadas fallidas lo comprueba
+    `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId`.
+- README: la sección Status pasa a Sprint 7 de 8 (`v0.7`) con una línea de resultados de NFR-10, incluidos los 150 s con
+  LLM real en `dirty-1k`. No dice "todos los Must": eso es la casilla 35 y se verifica en el recorrido del DoD del
+  Sprint 8 (D346).
+- Horas reales (mismo método que los cierres anteriores: días con actividad en git × 2,5 h): 2 días (2 y 4 de
+  diciembre), ≈ 5 h, frente a las ≈ 9,5 h del plan ajustado. El 4 se queda claramente corto: tuvo cuatro ramas.
+  Acumulado S1-S7: ≈ 105 h (D347).
+- Hallazgos:
+  - `NULLIFY_TOKEN` con el LLM real varía entre corridas del mismo archivo: 3 correcciones en la corrida 3 del Sprint 5
+    ("Sprint 5 — Prueba manual con LLM real") y 0 en B4, donde las 3 filas `NULL_TOKEN_OPTIONAL` acabaron en
+    cuarentena. NFR-13 sigue sin medir con más de una corrida por configuración.
+- Pendientes (D348), que se arreglan solo si una rama toca esos archivos o con su propio plan:
+  - Casilla 42: falta comprobar `auto_corrected_count` (o la suma) de `clean-1k`.
+  - `AiServiceHealthIndicator`: un `200` con el cuerpo vacío escapa del `catch` (nota del owner del 2026-11-29).
+  - `NULLIFY_TOKEN` con Haiku: cambiar el prompt pediría `triage_v2` (🔴), nunca editar `triage_v1`.
+  - NFR-13: variabilidad residual sin medir.
+  - `git describe --dirty` no cuenta los archivos sin seguimiento (entrada "Sprint 7 — Script de evaluación").
+  - `git describe` sale `v0.1-N` en `dev` porque los tags `v0.2` a `v0.6` están en commits de `main` que `dev` no
+    alcanza; el campo commit de los reportes lleva el hash correcto.
+- Punto de control "Inicio del Sprint 8" (`07` §4 bis, "cualquier Must pendiente"): se evalúa en el plan del Sprint 8
+  con la revisión de los Must (D349).
+- Decisión del owner (2026-12-04): "Apruebo docs/sprint-7-close: la entrada "Sprint 7 — Cierre" en docs/CHANGELOG.md
+  con las ramas #78 a #82, horas por fecha de commit (2 y 4 de diciembre) ≈ 5 h con la nota de que el 4 se queda corto
+  y acumulado ≈ 105 h, los hallazgos y pendientes; las casillas 42, 49, 54 y 55 de docs/08 con su evidencia (42 y 55
+  solo si se confirman); el smoke de correlación de logs con mock en -p pipemend-smoke --env-file .env.example con
+  puertos alternos y down -v; y el cambio de la sección Status del README.md con la línea de resultados de NFR-10, sin
+  afirmar todos los Must; con las decisiones D343 a D349." Precisiones del owner: el smoke comprueba (a), (b) y (c) en
+  lugar del `requestId` en el pipeline con mock; la línea del README incluye los 150 s con LLM real; `NULLIFY_TOKEN`
+  como variabilidad y el pendiente de `git describe` con los tags en `main`.
+- Decisiones:
+  - D343: la casilla 42 se marca solo si los tests comprueban la suma en cada muestra; `clean-1k` no la comprueba y la
+    casilla queda abierta. | Reversible: sí | Aprobado por: owner.
+  - D344: resultados de NFR-10 en el README ya, para marcar la casilla 54. | Reversible: sí | Aprobado por: owner.
+  - D345: casilla 55 con `JobMdcTest` y el smoke (a) y (b). | Reversible: sí | Aprobado por: owner.
+  - D346: README Status en `v0.7` sin afirmar todos los Must. | Reversible: sí | Aprobado por: owner.
+  - D347: horas por fecha de commit (2 y 4 de diciembre). | Reversible: sí | Aprobado por: owner.
+  - D348: los pendientes se arrastran tal cual. | Reversible: sí | Aprobado por: owner.
+  - D349: el punto de control del Sprint 8 se evalúa en su plan. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/08-definition-of-done.md`. `README.md` (sección Status), nombrado en la frase.

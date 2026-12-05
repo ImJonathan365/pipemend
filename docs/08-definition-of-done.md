@@ -46,13 +46,13 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 - [x] Evaluación con `mock` sobre `dirty-1k` (AC-20.3): **cada fila** termina con su `expected_outcome`, **0** auto-correcciones incorrectas, **0** defectos no corregibles en la tabla limpia (test en CI). Con mock el *recall* esperado es 100 %: el 80 % de OBJ-3 es la meta para el LLM real, no el gate del mock. Test: `Ac203MockEvaluationTest.ac_20_3_everyRowOfDirty1kEndsWithItsLabelledOutcomeAndEveryCorrectionMatchesItsCleanValue`. <!-- rev: R-26 -->
 - [x] Suite adversarial (AC-10.6) en verde: ninguna corrección plausible pero incorrecta llega a `sales_transaction`. Test: `AdversarialSuiteTest.ac_10_6_aPlausibleButWrongAnswerNeverReachesSalesTransaction`. <!-- rev: R-25 -->
 - [x] Test de IA colgada (AC-12.5) en verde dentro de la cota de NFR-07. Test: `AiHangTest.ac_12_5_aHangingAiServiceQuarantinesEveryInvalidRecordWithinTheBoundOfNfr07`. <!-- rev: R-11 -->
-- [ ] Al menos un reporte de evaluación con un LLM real publicado en `reports/` y enlazado desde el README, con números honestos (incluidos errores).
+- [x] Al menos un reporte de evaluación con un LLM real publicado en `reports/` y enlazado desde el README, con números honestos (incluidos errores). Reporte: `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` (recall 27/30, con sus 3 errores); enlace exigido por `test_ac_20_2_every_published_report_is_linked_from_the_readme`. <!-- owner, 2026-12-04 -->
 
 ### 3.3 No funcional
 
 - [ ] Clon limpio → `cp .env.example .env && docker compose up --build` → los 3 servicios `healthy` sin pasos adicionales (probado en una máquina/directorio distinto del de desarrollo).
-- [ ] Objetivos de NFR-10 medidos; resultados reales en el README (aunque no se alcancen todos, se documentan).
-- [ ] Logs JSON con `batchId` y `requestId` correlacionables entre ambos servicios.
+- [x] Objetivos de NFR-10 medidos; resultados reales en el README (aunque no se alcancen todos, se documentan). Medición: `CHANGELOG.md`, "Sprint 7 — Performance" (2026-12-04); los 7 escenarios se cumplen, con 150 s para 1000 filas con LLM real. <!-- owner, 2026-12-04 -->
+- [x] Logs JSON con `batchId` y `requestId` correlacionables entre ambos servicios. Test: `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId` (el `requestId` de una llamada fallida en el log del pipeline es el de `X-Request-Id` y `ai_call_log`). Smoke con mock (`CHANGELOG.md`, "Sprint 7 — Cierre"): cada `request_id` de `ai_call_log` muestreado sale en la línea `http_request` de `ai-service` con el `batchId` del lote, que llevan también las líneas del job en el pipeline. Con mock la llamada no registra WARN ni ERROR, así que el pipeline no escribe el `requestId` en ese caso. <!-- owner, 2026-12-04 -->
 - [ ] `/actuator/health`, `/health`, `/v1/info` operativos.
 - [ ] Cobertura ≥ 70 % global por servicio; ≥ 90 % en validación, política y verificadores.
 - [ ] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente).
