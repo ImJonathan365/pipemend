@@ -2861,3 +2861,50 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` y `.json`.
+
+## Sprint 7 — Performance (2026-12-04)
+- Rama `chore/NFR-10-performance`, la quinta del plan del Sprint 7 (NFR-10; `08` casilla 54, que se marca en el
+  cierre). Solo medición, sin código ni ajustes (D336), dentro del *time-box* de 1,5 h.
+- Entorno: stack aparte con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000` en la misma línea de
+  `docker compose -p pipemend-perf --env-file .env.example up -d --build --wait` y `down -v` al terminar (D337);
+  proveedor `mock` (`:18000/health` dio `mock` antes de E1). Commit `4b2b711`; Intel Core i5-1135G7 (8 hilos), 15 GiB
+  de RAM, Docker 29.10.1. `jvm.memory.max` (`area:heap`) = 536 870 912 bytes: `-Xmx512m` aplicado.
+- Una corrida por escenario, en frío y en orden E1, E2, E3 sobre la misma base (D339). Extremo a extremo = de
+  `receivedAt` a `finishedAt` de B.2 (D338). Heap = pico de `jvm.memory.used` (`area:heap`) muestreado cada segundo
+  por actuator, aproximado (D341).
+
+  | # | Escenario | Objetivo | Medido | Cumple |
+  |---|---|---|---|---|
+  | E1 | `clean-10k.csv`, 0 % sucias | ≤ 20 s | 2,50 s (`durationMs` 2413); 10 000 directas | Sí |
+  | E2 | `dirty-10k.csv`, 5 % sucias, `mock` | ≤ 60 s | 7,28 s (`durationMs` 7263); 9500 / 300 / 200 | Sí |
+  | E3 | `clean-100k.csv`, 0 % sucias | ≤ 3 min | 18,37 s (`durationMs` 18 360); 100 000 directas | Sí |
+  | E4 | Respuesta de `POST /api/v1/ingestions` | ≤ 2 s | 0,201 s (E1), 0,029 s (E2), 0,114 s (E3); todas `RECEIVED` | Sí |
+  | E5 | `GET /api/v1/metrics/summary` con 100k registros | ≤ 1 s | global 0,033 / 0,031 / 0,033 s; con el `batchId` de E3 0,026 / 0,026 / 0,026 s | Sí |
+  | E6 | Heap ≤ 512 MB sin OOM | — | pico 117 558 344 bytes (≈ 112 MiB, E3); E1 ≈ 55 MiB, E2 ≈ 54 MiB; 0 `OutOfMemoryError` en los logs, `OOMKilled=false`, 0 reinicios | Sí |
+  | E7 | 1000 filas, 5 % sucias, LLM real | ≤ 3 min | 150,14 s (`durationMs` 150 030), de B4, sin nueva corrida (D340) | Sí |
+
+  - E2: cuarentena por motivo `AI_REVIEW_REQUIRED` 200 y el resto de motivos 0, incluido `AI_BUDGET_EXCEEDED`;
+    337 solicitudes de IA, por debajo del tope de 500.
+  - E5: al medir había 3 lotes `COMPLETED`, 119 800 filas en `sales_transaction` y 200 en `quarantine_record`
+    (120 000 leídas).
+- No medido: la variabilidad entre corridas (una sola por escenario); el pico real del heap entre muestras (E1 solo
+  tuvo 3 muestras); otra máquina.
+- Aprobación del owner (2026-12-04): "Apruebo la rama B5 chore/NFR-10-performance (NFR-10): solo medición con mock en
+  -p pipemend-perf --env-file .env.example con puertos alternos y down -v, escenarios E1 a E6 una vez cada uno con
+  clean-10k, dirty-10k y clean-100k, E7 con el dato de B4, muestreo de heap por actuator, sin ningún ajuste, resultados
+  reales en docs/CHANGELOG.md dentro del time-box de 1,5 h, con las decisiones D336 a D342." Precisiones del owner:
+  puertos alternos en la línea del `up`; `/health` con `mock` antes de E1; anotar `jvm.memory.max`; desglose de
+  cuarentena por motivo en E2; total de registros en la base en E5.
+- Decisiones:
+  - D336: solo medir, sin ajustes de chunk, índices ni pool. | Reversible: sí | Aprobado por: owner.
+  - D337: stack `-p pipemend-perf --env-file .env.example` con puertos alternos y `down -v`, con `mock`. | Reversible:
+    sí | Aprobado por: owner.
+  - D338: extremo a extremo de `receivedAt` a `finishedAt`, con `durationMs` al lado; la subida se mide en E4. |
+    Reversible: sí | Aprobado por: owner.
+  - D339: una corrida por escenario, en frío y en orden fijo, con el entorno anotado. | Reversible: sí | Aprobado por:
+    owner.
+  - D340: E7 reutiliza el dato de B4. | Reversible: sí | Aprobado por: owner.
+  - D341: pico de heap por muestreo de actuator cada segundo, más OOM en logs. | Reversible: sí | Aprobado por: owner.
+  - D342: resultados aquí; README y casilla 54 en el cierre del sprint. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
