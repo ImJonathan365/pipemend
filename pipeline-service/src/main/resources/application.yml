@@ -81,8 +81,11 @@ management:
         enabled: true
 
 # NFR-08: structured JSON logs on stdout. In Boot 4 this is configuration, not code.
-# The ecs format carries service.name from spring.application.name; batchId, requestId and
-# sourceRowNumber are added through the MDC from Sprint 2 on.
+# The ecs format carries service.name from spring.application.name and every MDC key:
+# - requestId: in HTTP threads the id of the request (RequestIdFilter, the one of problem+json);
+#   inside HttpAiTriageClient.triage the id of that AI call, sent as X-Request-Id;
+# - batchId: in the job thread (BatchMdcListener); it links an upload to its job;
+# - sourceRowNumber: while RecordProcessor decides that record.
 logging:
   structured:
     format:

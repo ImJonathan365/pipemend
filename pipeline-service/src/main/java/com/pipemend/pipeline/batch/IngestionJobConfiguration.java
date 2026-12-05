@@ -98,6 +98,8 @@ public class IngestionJobConfiguration {
             IngestionBatchRepository batches,
             MeterRegistry meters) {
         return new JobBuilder(JOB_NAME, jobRepository)
+                // First, so its beforeJob runs before the others and its afterJob after them.
+                .listener(new BatchMdcListener())
                 .listener(new BatchStatusListener(batches, meters))
                 .start(intakeStep)
                 .on(REJECTED.getExitCode())
