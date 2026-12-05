@@ -3165,3 +3165,43 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - D371: clases nuevas con `ac_13_2` en el nombre. | Reversible: sí | Aprobado por: owner.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Swagger UI de ai-service (2026-12-05)
+- Rama `test/FR-18-ai-swagger-ui` (C1d; AC-18.2, hueco de la revisión de los Must). Nuevo `ai-service/tests/test_swagger_ui.py`,
+  sin código de producción, sin dependencias nuevas y sin tocar tests existentes (D372):
+  - `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`: `GET /docs` da `200` `text/html` con `SwaggerUIBundle`
+    y `url: '/openapi.json'`, y las URL externas del HTML son exactamente tres.
+  - `test_ac_18_2_openapi_json_serves_the_spec_of_the_app`: `GET /openapi.json` da `200` `application/json`, igual a
+    `app.openapi()`, con `openapi` 3.x y el título "PipeMend ai-service".
+  - Sin red (D373): `TestClient` llama a la app ASGI en el mismo proceso, el test solo lee el HTML y nunca descarga los
+    recursos del CDN, y el bloqueo automático de `ai-service/tests/conftest.py` (solo loopback) haría fallar cualquier
+    conexión.
+- Hallazgo y limitación para el README de C5 (D374): el HTML de `/docs` que genera FastAPI 0.141.1 pide al navegador
+  `https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js` y `…/swagger-ui.css` (versión mayor sin
+  fijar) y el favicon `https://fastapi.tiangolo.com/img/favicon.png`. El servidor no hace ninguna llamada, pero sin
+  internet el navegador no dibuja `/docs`; `/openapi.json` sí se sirve. No se cambia en esta rama: servir los recursos en
+  local sería código de producción con archivos nuevos o una dependencia. `uv.lock` fija FastAPI, así que la lista solo
+  cambia al actualizarlo a propósito; entonces se revisa la limitación (comentario en el test).
+- Inyecciones (suite completa de `ai-service`: `pytest`, `ruff check`, `ruff format --check`, `mypy app`; archivo
+  restaurado después); todos los tests que fallan:
+  - I1, `docs_url=None`: `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`.
+  - I2, `openapi_url="/spec.json"`: los dos tests de `test_swagger_ui.py`.
+  - I3, `docs_url=None` y una ruta `/docs` propia (`include_in_schema=False`) con `get_swagger_ui_html` y otro
+    `swagger_js_url` (unpkg): `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`, por la lista de URL externas
+    (comprobado aparte: sobra la de unpkg y falta la de jsdelivr).
+  - En las tres, `ruff`, `format` y `mypy` limpios.
+- Suite limpia: 903 tests, 0 fallos (901 + 2); `ruff check`, `ruff format --check` y `mypy app` limpios.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1d test/FR-18-ai-swagger-ui (AC-18.2): test_swagger_ui.py en
+  ai-service con /docs sirviendo el HTML de Swagger UI que apunta a /openapi.json y la lista exacta de URL externas, y
+  /openapi.json igual a app.openapi(), con TestClient en proceso y el bloqueo de red de conftest.py, sin descargar nada
+  del CDN; sin código de producción, sin dependencias nuevas ni tests existentes cambiados; las inyecciones I1 a I3 con
+  la suite completa de ai-service y la entrada en docs/CHANGELOG.md con el hallazgo del CDN como limitación para el
+  README, con las decisiones D372 a D374." Precisiones del owner: I3 con la ruta propia y otro `swagger_js_url`, no
+  `docs_url="/swagger"`; comentario en el test sobre `uv.lock` y la limitación del README.
+- Decisiones:
+  - D372: archivo nuevo con `test_ac_18_2_…`. | Reversible: sí | Aprobado por: owner.
+  - D373: sin red con `TestClient` en proceso y el bloqueo de `conftest.py`. | Reversible: sí | Aprobado por: owner.
+  - D374: el CDN de Swagger UI como hallazgo y limitación para el README, sin cambiarlo aquí. | Reversible: sí |
+    Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
