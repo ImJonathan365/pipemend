@@ -2815,3 +2815,49 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `reports/eval-2026-12-04-mock-mock-rules-v1.md` y `.json`.
+
+## Sprint 7 — Evaluación con LLM real (2026-12-04)
+- Rama `chore/sprint-7-real-llm-eval`, la cuarta del plan del Sprint 7 (FR-20: AC-20.4; `08` casilla 49, que se marca
+  en el cierre). Sin cambios de código: solo el reporte generado por `scripts/evaluate.py`, la línea del README y esta
+  entrada.
+- Corrida única del owner (D330, D331): `LLM_PROVIDER=anthropic LLM_MODEL=claude-haiku-5-5 LLM_MAX_OUTPUT_TOKENS=2048`
+  por línea de comandos, en `-p pipemend-eval` con `down -v` al terminar; el `.env` no se editó ni se leyó. `/health`
+  dio `ok`, `anthropic` y `providerConfigured: true`; `/v1/info`, `claude-haiku-5-5` y `triage_v1`; `metrics/summary`,
+  `ai.llmCalls` = 44.
+- Lote `eb3916c3-4d1f-4202-8027-254e2bde478a`: 1000 leídas, 950 directas, 27 autocorregidas y 23 en cuarentena, todas
+  `AI_REVIEW_REQUIRED`. El script dio 997/1000 filas con su resultado esperado, exactitud 33/33, 0/27 correcciones
+  incorrectas, recall 27/30 (90 %, por encima del 80 % de OBJ-3), 20/20 no corregibles en cuarentena, 0 en la tabla
+  limpia y 0/950 falsos positivos. Uso de IA: 44 solicitudes sin caché, 6 aciertos de caché, 44 llamadas al LLM,
+  342 316 tokens de entrada y 26 128 de salida; latencia media 3378 ms y p95 6687 ms. Con precios de 0,10 USD de
+  entrada y 0,50 USD de salida por millón, tomados por el owner de la página oficial el 2026-12-04 (D333), el costo
+  estimado es 0,0473 USD. El reporte `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` se publica tal como salió
+  (D332) y el README lo enlaza (D335).
+- Duración del lote (D334, dato para NFR-10, sin evaluar aquí): `durationMs` 150 030 (150,0 s), frente a los 187,5 s de
+  la corrida 3 del Sprint 5.
+- Hallazgos (D332, nada se ajusta en esta rama):
+  - Las 3 filas `NULL_TOKEN_OPTIONAL` (41, 335 y 536, `customer_id` = `N/A`, esperado `NULLIFY_TOKEN`) acabaron en
+    cuarentena `AI_REVIEW_REQUIRED` sin corrección; `correctionsByOperation.NULLIFY_TOKEN` = 0. Son las 3 filas que
+    faltan en el recall y en las filas con su resultado. Van a cuarentena, el lado conservador: ninguna llegó mal a la
+    tabla limpia.
+  - Variabilidad residual (NFR-13): no medida, con una sola corrida (D331).
+- Aprobación del owner (2026-12-04): "Apruebo la rama B4 chore/sprint-7-real-llm-eval (FR-20, AC-20.4): una única
+  corrida mía con anthropic y claude-haiku-5-5, LLM_MAX_OUTPUT_TOKENS=2048 por línea de comandos, en -p pipemend-eval
+  con down -v, precios de la página oficial con su fecha, el reporte .md y .json publicados tal como salen del script,
+  la línea del README, las comprobaciones C1 y C2 y la entrada en docs/CHANGELOG.md, con las decisiones D330 a D335."
+  Precisión del owner: comprobar `/health`, `/v1/info` y `ai.llmCalls > 0` antes del script, y anotar el `durationMs`
+  junto a los 187,5 s del Sprint 5 sin evaluarlo.
+- Decisiones:
+  - D330: provider, modelo y tokens por línea de comandos, sin editar el `.env`; stack en `-p pipemend-eval` con
+    `down -v`. | Reversible: sí | Aprobado por: owner.
+  - D331: una sola corrida; NFR-13 queda sin medir. | Reversible: sí | Aprobado por: owner.
+  - D332: el reporte se publica tal cual, con sus errores; los hallazgos van aquí y no se ajusta nada. | Reversible: sí
+    | Aprobado por: owner.
+  - D333: precios de la página oficial el día de la corrida, con `--prices-date`; ninguno de memoria. | Reversible: sí
+    | Aprobado por: owner.
+  - D334: el `durationMs` se anota para NFR-10 sin evaluarlo en esta rama. | Reversible: sí | Aprobado por: owner.
+  - D335: una línea del README con el enlace al reporte real. | Reversible: sí | Aprobado por: owner.
+- Comprobaciones (suite completa de `tools`, con el archivo restaurado después): C1 un número editado en el `.md` real
+  y C2 sin el enlace del README; cada una hace fallar al menos un test.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md` y `.json`.
