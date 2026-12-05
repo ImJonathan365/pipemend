@@ -3035,3 +3035,43 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno. Sin cambios de código.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/07-plan-de-sprints.md`.
+
+## Sprint 8 — Invariante de clean-1k (2026-12-05)
+- Rama `test/NFR-06-clean-1k-invariant` (C1; NFR-06, AC-11.3, casilla 42 de `08`). `SampleInvariantTest` añade
+  `clean-1k.csv, 1000` como tercera fila de su `@CsvSource`, con las mismas aserciones: contadores del lote frente a
+  `count(*)` escritos en el test, suma igual a `read_count`, cada `source_row_number` de 1..1000 una sola vez entre
+  `sales_transaction` y `quarantine_record`, y `correction_log` solo en filas `AUTO_CORRECTED`. Su javadoc menciona
+  AC-11.3 y deja de decir que cubre solo las muestras que ningún otro test pasa por el job. Ninguna aserción se quita ni
+  se relaja.
+- AC-11.3 ("ningún registro se descarta") queda cubierto por la comprobación de cada fila una sola vez y de la suma en
+  `clean-1k`, `dirty-10k` y `raw-natural-2k`; `dirty-1k`, por `Ac203MockEvaluationTest`.
+- Casilla 42 marcada (D361). `drift-legacy-headers` no aplica: su lote termina `REJECTED`.
+- Resultado de I1-antes: el hueco era **de documentación, no de detección**. Con el test sin cambiar, un
+  `auto_corrected_count` con uno de más en un lote sin cuarentena ya lo detectaba
+  `IngestionQueryEndpointTest.ac_14_1_aCompletedBatchShowsEveryFieldOfTheContract`, que sube un CSV limpio de 1 fila y
+  exige `autoCorrected` 0 en `counts`. Lo que faltaba era el invariante verificado por muestra en `clean-1k`, que es lo
+  que pide la casilla 42.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después):
+  - I1, `auto_corrected_count` + 1 cuando no hay cuarentena (`IngestionBatchRepository.complete`). Antes del cambio:
+    falla solo `IngestionQueryEndpointTest.ac_14_1_…`. Después: fallan ese y `SampleInvariantTest` con `clean-1k`.
+  - I2, el writer descarta la última fila cargada de un chunk sin cuarentena ni correcciones: fallan 13 tests, entre
+    ellos `SampleInvariantTest` con `clean-1k` y con `raw-natural-2k`, e `IngestionJobTest.ac_13_1_…`. `dirty-10k` no
+    falla: casi todos sus chunks tienen alguna fila sucia.
+- Suite limpia: 867 tests, 0 fallos (866 + el caso nuevo); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1 test/NFR-06-clean-1k-invariant (NFR-06, AC-11.3): añadir
+  clean-1k.csv, 1000 al @CsvSource de SampleInvariantTest con las mismas aserciones y la mención de AC-11.3 en su
+  javadoc, sin quitar ni relajar ninguna, declarado en Existing tests changed; las inyecciones I1 (antes y después) e I2
+  con la suite completa --rerun-tasks; la casilla 42 de docs/08 con su evidencia y la entrada en docs/CHANGELOG.md, con
+  las decisiones D358 a D362." Precisión del owner: si I1-antes lo detecta algún test, se anota con su nombre y la
+  entrada dice si el hueco era de detección o solo de documentación.
+- Decisiones:
+  - D358: `clean-1k` como tercera fila del mismo test parametrizado. | Reversible: sí | Aprobado por: owner.
+  - D359: AC-11.3 en el javadoc, sin renombrar el método. | Reversible: sí | Aprobado por: owner.
+  - D360: `dirty-1k` queda en `Ac203MockEvaluationTest` y `drift-legacy-headers` fuera por `REJECTED`. | Reversible: sí
+    | Aprobado por: owner.
+  - D361: casilla 42 con los dos tests y la nota de `drift-legacy-headers`. | Reversible: sí | Aprobado por: owner.
+  - D362: I1 antes y después del cambio. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `SampleInvariantTest` (una fila más en `@CsvSource` y el javadoc), ampliado sin quitar
+  ni relajar aserciones.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/08-definition-of-done.md`.
