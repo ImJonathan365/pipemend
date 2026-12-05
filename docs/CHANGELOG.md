@@ -2971,3 +2971,67 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno. Sin cambios de código.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/08-definition-of-done.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 8 — Revisión de los Must (2026-12-05)
+- Rama `docs/sprint-8-must-review`, la primera del Sprint 8 (C0). Sin código ni tests nuevos: diagnóstico de la casilla
+  35 de `08`, cobertura y `gitleaks` medidos en local sin tocar el repo, el punto de control y el plan ajustado en `07`.
+- Punto de control "Inicio del Sprint 8" (`07` §4 bis): **aplicado** (D350), porque NFR-06 (casilla 42) sigue
+  pendiente. El Sprint 8 se dedica solo a Must + README y el GIF queda fuera; FR-22 ya estaba recortado. Plan ajustado
+  en `07` §3 (ramas C0 a C7 más C1b, C1c y C1d, ≈ 13,75 h frente a las ~8 h originales).
+- AC de los FR Must y AC-20.3 (81; método: nombre `ac_xx_y` del test, mención del AC en el test y lectura de los
+  tests para los que no tienen ninguna de las dos):
+  | Estado | AC |
+  |---|---|
+  | Test con el AC en el nombre (61) | El resto de AC de FR-01, 04, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 17, 18 y 19, y AC-20.3 |
+  | Test que menciona el AC sin nombrarlo (12) | AC-04.1 (`IngestionEndpointTest.ac_01_1_…`); AC-08.1, 08.2, 08.3, 08.4 y 08.8 (`test_triage_api`, `test_triage_service`, `test_triage_cache`, `test_rules`, `test_daily_cap`); AC-09.5 (`CorrectionPolicyTest`); AC-17.1 a 17.5 (`test_provider_factory`, `test_mock_provider`, `test_system`, `test_triage_api`, `test_provider_contract`) |
+  | Cubierto por tests de otro nombre (5) | AC-11.3 (`SampleInvariantTest.nfr_06_…`, `Ac203MockEvaluationTest`; falta `clean-1k`, C1); AC-12.4 (`IngestionJobTest.ac_12_1_…`, `AiHangTest.ac_12_5_…`, `TriageJsonTest.ac_12_3_…`); AC-13.3 (`ProcessedRecordWriterTest.eachOutcomeReachesOnlyItsOwnTable`, `AdversarialSuiteTest.ac_10_6_…`, `Ac203MockEvaluationTest`); AC-18.4 (`test_contract_export.test_the_committed_spec_matches_the_contract_models`); AC-19.2 (`test_generator`, que lee las columnas de `labels.csv`) |
+  | **Hueco** (3) | AC-06.4: ningún test comprueba que el validador sea puro; la reutilización en la revalidación solo se ve de forma indirecta (`CorrectionApplierTest.ac_10_2_…`). AC-13.2: ningún test fija el chunk de 100 ni la escritura por lotes JDBC. AC-18.2: `/openapi.json` sí (`test_contract_export.test_the_export_is_the_pure_openapi_of_the_app`), pero ningún test abre `/docs` (el pipeline sí prueba su Swagger UI en `OpenApiDocumentationTest`) |
+  Los tests que cubren un AC sin nombrarlo no se renombran (D351): renombrar es cambiar tests existentes.
+- NFR Must: con tests NFR-02 (`test_mock_provider.test_the_mock_cannot_read_files_or_reach_the_network`, bloqueo de red
+  en los tres proyectos), 03, 04, 05, 07, 08, 09, 11, 12 y 20 (tests `nfr_xx_…` o casillas ya marcadas en `08`).
+  Pendientes: NFR-06 (casilla 42, C1); NFR-01 (casilla 53, C7); NFR-09 en la parte de la casilla 56 (C7); NFR-14
+  (casilla 58, C3; el historial ya está limpio, ver abajo); NFR-16 (casilla 57, C2); NFR-17 y NFR-19 sin test, se
+  revisan en C5 y C6.
+- Cobertura medida en local (D352), sin cambiar el repo: JaCoCo desde un *init script* de Gradle en el scratchpad y
+  `uv run --with pytest-cov` con los datos fuera del repo. Líneas cubiertas / totales:
+  | Ámbito | Cubiertas / totales | % | Umbral (casilla 57) |
+  |---|---|---|---|
+  | `pipeline-service` global (866 tests, 0 fallos) | 2498 / 2545 | 98,2 % | ≥ 70 % |
+  | `validation` | 171 / 174 | 98,3 % | ≥ 90 % |
+  | `policy` | 139 / 140 | 99,3 % | ≥ 90 % |
+  | `verifiers` | 259 / 266 | 97,4 % | ≥ 90 % |
+  | `ai-service` global (`app`, 901 tests) | 944 / 948 | 99,6 % | ≥ 70 % |
+  | `ai-service` `app/domain/rules.py` | 32 / 32 | 100 % | ≥ 90 % |
+  - `tools` no es un servicio y queda fuera de la casilla; como dato, sin tests: 345 / 840 (41,1 %), porque
+    `download_dataset.py` (457 líneas, descarga de UCI) y `dirty_data_generator/__main__.py` no tienen tests;
+    `evaluation.py` 193 / 203 y `generator.py` 112 / 114.
+  - Todos los umbrales de la casilla 57 se cumplen: C2 puede hacerlos obligatorios en la CI.
+- `gitleaks` v8.30.1 (D354), solo en modo git sobre todo el historial (`git … --redact`, informe en el scratchpad), nunca
+  en modo directorio: 162 commits escaneados (163 sin merge en `git rev-list --all`), **0 hallazgos**.
+- Aprobación del owner (2026-12-04): "Apruebo el plan del Sprint 8 con las ramas C0 a C7 y aplico el punto de control
+  de docs/07 §4 bis "Inicio del Sprint 8" porque NFR-06 (casilla 42) sigue pendiente: el Sprint 8 se dedica solo a
+  Must y README, y el GIF queda fuera. Apruebo la rama C0 docs/sprint-8-must-review: la tabla de Must con cada AC y su
+  test o hueco, la cobertura medida en local sin tocar el repo, gitleaks en local sobre todo el historial sin mostrar
+  valores, el plan ajustado del Sprint 8 y la marca del punto de control en docs/07, y la entrada en
+  docs/CHANGELOG.md, con las decisiones D350 a D357." Precisiones del owner: `gitleaks` solo en modo git con
+  `--redact`; ninguna corrida de pago en el Sprint 8 (la casilla 67 se apoya en B4); `evaluate.py` con `--out` a un
+  directorio temporal en C7; cobertura por ámbito con líneas cubiertas y totales.
+- Decisiones:
+  - D350: punto de control del inicio del Sprint 8 aplicado; GIF fuera. | Reversible: sí | Aprobado por: owner.
+  - D351: los AC cubiertos sin nombre se documentan aquí, sin renombrar tests. | Reversible: sí | Aprobado por: owner.
+  - D352: cobertura medida en C0; C2 solo hace obligatorios umbrales que ya se cumplen. | Reversible: sí | Aprobado
+    por: owner.
+  - D353: `jacoco` y `pytest-cov` como herramientas de desarrollo en C2. | Reversible: sí | Aprobado por: owner.
+  - D354: `gitleaks` en local en C0 y en la CI en C3. | Reversible: sí | Aprobado por: owner.
+  - D355: el clon limpio y el guion final los ejecuta el owner en C7. | Reversible: sí | Aprobado por: owner.
+  - D356: `scripts/demo.sh` se mantiene. | Reversible: sí | Aprobado por: owner.
+  - D357: una rama por entregable, cada una con su plan y su frase. | Reversible: sí | Aprobado por: owner.
+- Decisión del owner (2026-12-05) sobre los 3 huecos: "Apruebo cubrir con tests los tres huecos Must de C0, cada uno
+  en su propia rama con su plan y su frase: test/FR-06-validator-purity (AC-06.4: el Validator solo depende de
+  SchemaDefinition y Clock, mismo resultado con el mismo Clock, y la revalidación usa el mismo componente),
+  test/FR-13-chunk-batch-write (AC-13.2: chunk de 100 y escritura por lotes JDBC) y test/FR-18-ai-swagger-ui (AC-18.2:
+  /docs de ai-service responde con Swagger UI); se añaden al plan ajustado del Sprint 8 en docs/07, después de C1."
+  Precisión: sin dependencias nuevas en ninguna (nada de ArchUnit). En `07` van como C1b, C1c y C1d, ≈ 0,5 h cada una.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/07-plan-de-sprints.md`.
