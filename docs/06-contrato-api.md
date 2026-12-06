@@ -460,6 +460,7 @@ Otros errores: `400 EMPTY_FILE`, `400 MISSING_FILE`, `413 FILE_TOO_LARGE`, `415 
 
 - Mientras el lote no está `COMPLETED`, `direct`, `autoCorrected`, `quarantined` y `aiCalls` se calculan con `COUNT(*)` sobre las tablas; al terminar salen de las columnas de `ingestion_batch` (AC-14.2). `read` vale `0` hasta que `intakeStep` cuenta los registros. `durationMs` es `null` mientras falte `startedAt` o `finishedAt`. <!-- owner, 2026-10-24 -->
 - `batchId` inexistente → `404 BATCH_NOT_FOUND` (AC-14.4).
+- `schemaMapping` es el objeto de `05` §5 (`mapping`, `strategy`, `ignoredHeaders`, `missingOptionalFields`); el ejemplo muestra solo `strategy`. <!-- owner, 2026-12-05 -->
 
 ## B.2 bis `GET /api/v1/ingestions?status=&page=&size=`
 
