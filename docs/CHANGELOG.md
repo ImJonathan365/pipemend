@@ -3547,7 +3547,7 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   | 1 | `02` AC-08.8: el tope diario aplica a `/v1/triage` y a `/v1/schema-drift/analyze` | `/v1/schema-drift/analyze` no existe | FR-05 recortado (owner, 2026-12-01); nota de `06` A.2; "Sprint 6 — Cierre", pendientes obsoletos | Doc desactualizado | Nota en AC-08.8 |
   | 2 | `02` AC-19.2: produce `*.dirty.csv` y `*.labels.csv` | El generador escribe `dirty-{n}.csv` y `dirty-{n}.labels.csv`; las columnas coinciden | `10` §5; `test_ac_19_3_committed_dirty_1k_matches_the_generator` | Doc desactualizado | Nota en AC-19.2 |
   | 3 | `06` B.2: el ejemplo muestra `schemaMapping` como `{ "strategy": "IDENTITY" }`, sin decir que está resumido | La respuesta lleva `mapping`, `strategy`, `ignoredHeaders` y `missingOptionalFields` | `05` §5; respuesta real de la corrida de B4 | Doc incompleto | Nota en B.2 que remite a `05` §5 |
-  | 4 | `03` l.116 (NFR-09): el indicador de IA informa `UNKNOWN` cuando la IA "no responde o no está ok" | Con un `200` de cuerpo vacío, `AiServiceHealthIndicator` lanza fuera de su `catch` en lugar de dar `UNKNOWN` | Nota del owner (2026-11-29); el código de `health()` | Código mal | Sin cambio aquí; rama propuesta `fix/NFR-09-health-empty-body` |
+  | 4 | `03` l.116 (NFR-09): el indicador de IA informa `UNKNOWN` cuando la IA "no responde o no está ok" | Con un `200` de cuerpo vacío, `AiServiceHealthIndicator` lanza fuera de su `catch` en lugar de dar `UNKNOWN` | Nota del owner (2026-11-29); el código de `health()` | Código mal | Sin cambio aquí; resuelta en `fix/NFR-09-health-empty-body` (entrada "Sprint 8 — Health de ai-service con cuerpo vacío") |
   | 5 | `02` AC-03.3: muestras mínimas (`clean-1k`, `dirty-1k`, `dirty-10k`, `drift-legacy-headers`, `raw-natural-2k`; `dirty-1k.json` recortado) | Las muestras existen y se sirven (listado de B.6 en C4 y C5), pero ningún test comprueba el conjunto: `SamplesEndpointTest` usa archivos sintéticos | `d300_theListingHasTheCsvSamplesByNameWithoutGroundTruth` | Falta test | Sin cambio aquí; rama propuesta `test/FR-03-sample-set` |
 
 - Casilla 65 **abierta** (D417): la revisión está completa, pero quedan abiertas la #4 (código) y la #5 (test).
@@ -3593,3 +3593,49 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno. Sin cambios de código.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/02-requisitos-funcionales.md`, 🟠
   `docs/06-contrato-api.md`, 🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Health de ai-service con cuerpo vacío (2026-12-05)
+- Rama `fix/NFR-09-health-empty-body` (NFR-09; discrepancia #4 de "Sprint 8 — Coherencia de /docs"). NFR-09 (`03`
+  l.116) pide `UNKNOWN` cuando la IA "no responde o no está `ok`" y nunca `DOWN`. Con un `200` de cuerpo vacío,
+  `AiServiceHealthIndicator` pasaba `null` a `readTree`, que lanzaba `IllegalArgumentException` fuera de su `catch`, y
+  `/actuator/health` fallaba.
+- Reproducido antes del arreglo (D422) con los tests nuevos en rojo:
+  - cuerpo vacío con y sin `Content-Type`: `java.lang.IllegalArgumentException: argument "content" is null`;
+  - solo espacios: `expected: {"reason"="ai-service did not answer /health"} but was: {"status"="unexpected answer"}`
+    (Jackson lo leía como `MissingNode`);
+  - no JSON, `[]`, `"ok"`, `42` y `null` ya daban `UNKNOWN` y pasaron también antes del arreglo.
+- Arreglo (D419): el cuerpo se lee como texto y, si es `null` o está en blanco, se devuelve el mismo `UNKNOWN` con
+  `reason: "ai-service did not answer /health"` que dan el error HTTP y el servicio inalcanzable (un `noAnswer()`
+  compartido). Sin `catch` nuevo ni más amplio. `ok` → `UP`, `degraded` y otros estados → `UNKNOWN`, sin respuesta →
+  `UNKNOWN`, nunca `DOWN`: sin cambios.
+- Cuerpos raros (D420): vacío y solo espacios → `reason` (el de solo espacios cambia de "unexpected answer" a
+  `reason`, declarado); no JSON → `reason`; JSON que no es objeto (`[]`, `"ok"`, `42`, `null`) → `status: "unexpected
+  answer"`, sin repetir el cuerpo. Los tres últimos casos no cambian y quedan fijados por tests.
+- `AiServiceHealthIndicatorTest`, métodos nuevos (D421): `nfr_09_anEmpty200IsUnknownLikeNoAnswer` (vacío con y sin
+  `Content-Type`, solo espacios), `nfr_09_aBodyThatIsNotJsonIsUnknown` y
+  `nfr_09_jsonThatIsNotAnObjectIsUnknownAndNotEchoed` (`[]`, `"ok"`, `42`, `null`). Los cinco `d287_…` sin tocar.
+- Inyección (D423), el arreglo revertido, suite completa con `--rerun-tasks`: fallan los tres casos de
+  `nfr_09_anEmpty200IsUnknownLikeNoAnswer` y ningún otro test.
+- Suite limpia: 881 tests, 0 fallos (873 + 8); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Documentación (D424): la fila #4 de "Sprint 8 — Coherencia de /docs" pasa a resuelta; el README deja de listar la
+  limitación del `/health` vacío; `03` no cambia. Queda cerrado el pendiente que venía de la nota del owner del
+  2026-11-29 ("Sprint 6 — Cierre" y "Sprint 7 — Cierre", pendientes vigentes), sin editar esas entradas. La casilla 65
+  sigue abierta por la discrepancia #5 (AC-03.3).
+- Aprobación del owner (2026-12-05): "Apruebo la rama fix/NFR-09-health-empty-body (NFR-09): en
+  AiServiceHealthIndicator, un 200 con cuerpo null o en blanco da UNKNOWN con la reason existente, mediante una
+  comprobación explícita y sin catch nuevo; reproducido antes con tests nfr_09_ en rojo; tests nuevos en
+  AiServiceHealthIndicatorTest para el cuerpo vacío (con y sin Content-Type, y solo espacios), el no JSON y el JSON que
+  no es objeto ([], "ok", 42, null), sin tocar los d287_, declarado en Existing tests changed; la inyección del arreglo
+  revertido con la suite completa --rerun-tasks; la fila #4 de C6 y una entrada nueva en docs/CHANGELOG.md y la
+  limitación quitada del README; docs/03 sin cambios; con las decisiones D419 a D424."
+- Decisiones:
+  - D419: comprobación explícita del cuerpo `null` o en blanco, sin `catch` nuevo. | Reversible: sí | Aprobado por:
+    owner.
+  - D420: el blanco como vacío; no JSON y JSON que no es objeto, como hoy, fijados por tests. | Reversible: sí |
+    Aprobado por: owner.
+  - D421: métodos `nfr_09_…` nuevos sin tocar los `d287_…`. | Reversible: sí | Aprobado por: owner.
+  - D422: primero el test en rojo. | Reversible: sí | Aprobado por: owner.
+  - D423: inyección del arreglo revertido. | Reversible: sí | Aprobado por: owner.
+  - D424: fila #4 de C6, entrada nueva y README; `03` sin cambios. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `AiServiceHealthIndicatorTest` gana tres métodos `nfr_09_…`; los `d287_…` no cambian.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
