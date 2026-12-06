@@ -3548,7 +3548,7 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   | 2 | `02` AC-19.2: produce `*.dirty.csv` y `*.labels.csv` | El generador escribe `dirty-{n}.csv` y `dirty-{n}.labels.csv`; las columnas coinciden | `10` §5; `test_ac_19_3_committed_dirty_1k_matches_the_generator` | Doc desactualizado | Nota en AC-19.2 |
   | 3 | `06` B.2: el ejemplo muestra `schemaMapping` como `{ "strategy": "IDENTITY" }`, sin decir que está resumido | La respuesta lleva `mapping`, `strategy`, `ignoredHeaders` y `missingOptionalFields` | `05` §5; respuesta real de la corrida de B4 | Doc incompleto | Nota en B.2 que remite a `05` §5 |
   | 4 | `03` l.116 (NFR-09): el indicador de IA informa `UNKNOWN` cuando la IA "no responde o no está ok" | Con un `200` de cuerpo vacío, `AiServiceHealthIndicator` lanza fuera de su `catch` en lugar de dar `UNKNOWN` | Nota del owner (2026-11-29); el código de `health()` | Código mal | Sin cambio aquí; resuelta en `fix/NFR-09-health-empty-body` (entrada "Sprint 8 — Health de ai-service con cuerpo vacío") |
-  | 5 | `02` AC-03.3: muestras mínimas (`clean-1k`, `dirty-1k`, `dirty-10k`, `drift-legacy-headers`, `raw-natural-2k`; `dirty-1k.json` recortado) | Las muestras existen y se sirven (listado de B.6 en C4 y C5), pero ningún test comprueba el conjunto: `SamplesEndpointTest` usa archivos sintéticos | `d300_theListingHasTheCsvSamplesByNameWithoutGroundTruth` | Falta test | Sin cambio aquí; rama propuesta `test/FR-03-sample-set` |
+  | 5 | `02` AC-03.3: muestras mínimas (`clean-1k`, `dirty-1k`, `dirty-10k`, `drift-legacy-headers`, `raw-natural-2k`; `dirty-1k.json` recortado) | Las muestras existen y se sirven (listado de B.6 en C4 y C5), pero ningún test comprueba el conjunto: `SamplesEndpointTest` usa archivos sintéticos | `d300_theListingHasTheCsvSamplesByNameWithoutGroundTruth` | Falta test | Sin cambio aquí; resuelta en `test/FR-03-sample-set` (entrada "Sprint 8 — Conjunto de muestras") |
 
 - Casilla 65 **abierta** (D417): la revisión está completa, pero quedan abiertas la #4 (código) y la #5 (test).
 - Casilla 66 (D416), marcada:
@@ -3639,3 +3639,41 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - D424: fila #4 de C6, entrada nueva y README; `03` sin cambios. | Reversible: sí | Aprobado por: owner.
 - Tests existentes que cambian: `AiServiceHealthIndicatorTest` gana tres métodos `nfr_09_…`; los `d287_…` no cambian.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Conjunto de muestras (2026-12-05)
+- Rama `test/FR-03-sample-set` (AC-03.3; discrepancia #5 de "Sprint 8 — Coherencia de /docs"). Nuevo
+  `SampleSetTest`, con el `SampleCatalog` real (la clase que lista el endpoint) sobre `../data/samples`, el mismo origen
+  que copia la imagen; sin Spring ni mocks (D425):
+  - `ac_03_3_theCatalogListsExactlyTheCurrentMinimumSamples`: el listado es exactamente `clean-1k.csv`,
+    `dirty-10k.csv`, `dirty-1k.csv`, `drift-legacy-headers.csv` y `raw-natural-2k.csv`, y `dirty-1k.json` no existe,
+    por el recorte de FR-02 (nota del owner del 2026-12-01 en `02`, que no necesita otra) (D426).
+  - `ac_03_3_dirty1kHasItsGroundTruthAndRawNatural2kHasNone`: `dirty-1k.labels.csv` existe y no está vacío;
+    `raw-natural-2k.labels.csv` no existe. `dirty-10k.labels.csv` no se comprueba: AC-03.3 no lo pide (D427).
+- Inyecciones (D428), con la constante del directorio apuntada a una copia de `data/samples` en el scratchpad, suite
+  completa con `--rerun-tasks`; `data/samples` sin tocar y las copias borradas al terminar; todos los tests que fallan:
+  - I1, a la copia le falta `raw-natural-2k.csv`: `SampleSetTest.ac_03_3_theCatalogListsExactlyTheCurrentMinimumSamples`.
+  - I2, la copia tiene un `extra.csv`: el mismo.
+  - I3, a la copia le falta `dirty-1k.labels.csv`: `SampleSetTest.ac_03_3_dirty1kHasItsGroundTruthAndRawNatural2kHasNone`.
+  - I4, la copia tiene un `raw-natural-2k.labels.csv`: el mismo.
+- Suite limpia: 883 tests, 0 fallos (881 + 2); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Documentación (D429): la fila #5 de "Sprint 8 — Coherencia de /docs" pasa a resuelta; la casilla 65 de `08` se marca
+  con la revisión de C6 tal como fue (`06` mecánico; `02` en dos niveles, 36 AC Must con aserciones leídas y 45 por
+  nombre del test; las discrepancias #4 y #5 resueltas en sus ramas).
+- Aprobación del owner (2026-12-05): "Apruebo la rama test/FR-03-sample-set (AC-03.3; casilla 65): SampleSetTest con el
+  SampleCatalog real sobre ../data/samples, sin Spring ni mocks, exigiendo el conjunto exacto de las 5 muestras
+  vigentes, la ausencia de dirty-1k.json por el recorte de FR-02, dirty-1k.labels.csv presente y no vacío y
+  raw-natural-2k sin labels; sin tocar data/samples, docs/02, código de producción ni tests existentes; las inyecciones
+  I1 a I4 con la constante del directorio apuntada a una copia en el scratchpad y la suite completa --rerun-tasks; la
+  fila #5 de C6, la casilla 65 de docs/08 y la entrada nueva en docs/CHANGELOG.md, con las decisiones D425 a D429."
+  Precisión del owner: la evidencia de la casilla 65 describe la revisión de C6 tal como fue, sin decir que todo se
+  leyó a nivel de aserción.
+- Decisiones:
+  - D425: `SampleCatalog` real sobre `data/samples`, sin Spring ni mocks. | Reversible: sí | Aprobado por: owner.
+  - D426: conjunto exacto de las 5 muestras y ausencia de `dirty-1k.json` por el recorte de FR-02. | Reversible: sí |
+    Aprobado por: owner.
+  - D427: ground truth de `dirty-1k` presente y ninguno para `raw-natural-2k`. | Reversible: sí | Aprobado por: owner.
+  - D428: inyecciones sobre copias en el scratchpad. | Reversible: sí | Aprobado por: owner.
+  - D429: fila #5 resuelta, casilla 65 y entrada nueva. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`.
