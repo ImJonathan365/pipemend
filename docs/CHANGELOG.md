@@ -2971,3 +2971,709 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno. Sin cambios de código.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
   `docs/08-definition-of-done.md`. `README.md` (sección Status), nombrado en la frase.
+
+## Sprint 8 — Revisión de los Must (2026-12-05)
+- Rama `docs/sprint-8-must-review`, la primera del Sprint 8 (C0). Sin código ni tests nuevos: diagnóstico de la casilla
+  35 de `08`, cobertura y `gitleaks` medidos en local sin tocar el repo, el punto de control y el plan ajustado en `07`.
+- Punto de control "Inicio del Sprint 8" (`07` §4 bis): **aplicado** (D350), porque NFR-06 (casilla 42) sigue
+  pendiente. El Sprint 8 se dedica solo a Must + README y el GIF queda fuera; FR-22 ya estaba recortado. Plan ajustado
+  en `07` §3 (ramas C0 a C7 más C1b, C1c y C1d, ≈ 13,75 h frente a las ~8 h originales).
+- AC de los FR Must y AC-20.3 (81; método: nombre `ac_xx_y` del test, mención del AC en el test y lectura de los
+  tests para los que no tienen ninguna de las dos):
+  | Estado | AC |
+  |---|---|
+  | Test con el AC en el nombre (61) | El resto de AC de FR-01, 04, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 17, 18 y 19, y AC-20.3 |
+  | Test que menciona el AC sin nombrarlo (12) | AC-04.1 (`IngestionEndpointTest.ac_01_1_…`); AC-08.1, 08.2, 08.3, 08.4 y 08.8 (`test_triage_api`, `test_triage_service`, `test_triage_cache`, `test_rules`, `test_daily_cap`); AC-09.5 (`CorrectionPolicyTest`); AC-17.1 a 17.5 (`test_provider_factory`, `test_mock_provider`, `test_system`, `test_triage_api`, `test_provider_contract`) |
+  | Cubierto por tests de otro nombre (5) | AC-11.3 (`SampleInvariantTest.nfr_06_…`, `Ac203MockEvaluationTest`; falta `clean-1k`, C1); AC-12.4 (`IngestionJobTest.ac_12_1_…`, `AiHangTest.ac_12_5_…`, `TriageJsonTest.ac_12_3_…`); AC-13.3 (`ProcessedRecordWriterTest.eachOutcomeReachesOnlyItsOwnTable`, `AdversarialSuiteTest.ac_10_6_…`, `Ac203MockEvaluationTest`); AC-18.4 (`test_contract_export.test_the_committed_spec_matches_the_contract_models`); AC-19.2 (`test_generator`, que lee las columnas de `labels.csv`) |
+  | **Hueco** (3) | AC-06.4: ningún test comprueba que el validador sea puro; la reutilización en la revalidación solo se ve de forma indirecta (`CorrectionApplierTest.ac_10_2_…`). AC-13.2: ningún test fija el chunk de 100 ni la escritura por lotes JDBC. AC-18.2: `/openapi.json` sí (`test_contract_export.test_the_export_is_the_pure_openapi_of_the_app`), pero ningún test abre `/docs` (el pipeline sí prueba su Swagger UI en `OpenApiDocumentationTest`) |
+  Los tests que cubren un AC sin nombrarlo no se renombran (D351): renombrar es cambiar tests existentes.
+- NFR Must: con tests NFR-02 (`test_mock_provider.test_the_mock_cannot_read_files_or_reach_the_network`, bloqueo de red
+  en los tres proyectos), 03, 04, 05, 07, 08, 09, 11, 12 y 20 (tests `nfr_xx_…` o casillas ya marcadas en `08`).
+  Pendientes: NFR-06 (casilla 42, C1); NFR-01 (casilla 53, C7); NFR-09 en la parte de la casilla 56 (C7); NFR-14
+  (casilla 58, C3; el historial ya está limpio, ver abajo); NFR-16 (casilla 57, C2); NFR-17 y NFR-19 sin test, se
+  revisan en C5 y C6.
+- Cobertura medida en local (D352), sin cambiar el repo: JaCoCo desde un *init script* de Gradle en el scratchpad y
+  `uv run --with pytest-cov` con los datos fuera del repo. Líneas cubiertas / totales:
+  | Ámbito | Cubiertas / totales | % | Umbral (casilla 57) |
+  |---|---|---|---|
+  | `pipeline-service` global (866 tests, 0 fallos) | 2498 / 2545 | 98,2 % | ≥ 70 % |
+  | `validation` | 171 / 174 | 98,3 % | ≥ 90 % |
+  | `policy` | 139 / 140 | 99,3 % | ≥ 90 % |
+  | `verifiers` | 259 / 266 | 97,4 % | ≥ 90 % |
+  | `ai-service` global (`app`, 901 tests) | 944 / 948 | 99,6 % | ≥ 70 % |
+  | `ai-service` `app/domain/rules.py` | 32 / 32 | 100 % | ≥ 90 % |
+  - `tools` no es un servicio y queda fuera de la casilla; como dato, sin tests: 345 / 840 (41,1 %), porque
+    `download_dataset.py` (457 líneas, descarga de UCI) y `dirty_data_generator/__main__.py` no tienen tests;
+    `evaluation.py` 193 / 203 y `generator.py` 112 / 114.
+  - Todos los umbrales de la casilla 57 se cumplen: C2 puede hacerlos obligatorios en la CI.
+- `gitleaks` v8.30.1 (D354), solo en modo git sobre todo el historial (`git … --redact`, informe en el scratchpad), nunca
+  en modo directorio: 162 commits escaneados (163 sin merge en `git rev-list --all`), **0 hallazgos**.
+- Aprobación del owner (2026-12-04): "Apruebo el plan del Sprint 8 con las ramas C0 a C7 y aplico el punto de control
+  de docs/07 §4 bis "Inicio del Sprint 8" porque NFR-06 (casilla 42) sigue pendiente: el Sprint 8 se dedica solo a
+  Must y README, y el GIF queda fuera. Apruebo la rama C0 docs/sprint-8-must-review: la tabla de Must con cada AC y su
+  test o hueco, la cobertura medida en local sin tocar el repo, gitleaks en local sobre todo el historial sin mostrar
+  valores, el plan ajustado del Sprint 8 y la marca del punto de control en docs/07, y la entrada en
+  docs/CHANGELOG.md, con las decisiones D350 a D357." Precisiones del owner: `gitleaks` solo en modo git con
+  `--redact`; ninguna corrida de pago en el Sprint 8 (la casilla 67 se apoya en B4); `evaluate.py` con `--out` a un
+  directorio temporal en C7; cobertura por ámbito con líneas cubiertas y totales.
+- Decisiones:
+  - D350: punto de control del inicio del Sprint 8 aplicado; GIF fuera. | Reversible: sí | Aprobado por: owner.
+  - D351: los AC cubiertos sin nombre se documentan aquí, sin renombrar tests. | Reversible: sí | Aprobado por: owner.
+  - D352: cobertura medida en C0; C2 solo hace obligatorios umbrales que ya se cumplen. | Reversible: sí | Aprobado
+    por: owner.
+  - D353: `jacoco` y `pytest-cov` como herramientas de desarrollo en C2. | Reversible: sí | Aprobado por: owner.
+  - D354: `gitleaks` en local en C0 y en la CI en C3. | Reversible: sí | Aprobado por: owner.
+  - D355: el clon limpio y el guion final los ejecuta el owner en C7. | Reversible: sí | Aprobado por: owner.
+  - D356: `scripts/demo.sh` se mantiene. | Reversible: sí | Aprobado por: owner.
+  - D357: una rama por entregable, cada una con su plan y su frase. | Reversible: sí | Aprobado por: owner.
+- Decisión del owner (2026-12-05) sobre los 3 huecos: "Apruebo cubrir con tests los tres huecos Must de C0, cada uno
+  en su propia rama con su plan y su frase: test/FR-06-validator-purity (AC-06.4: el Validator solo depende de
+  SchemaDefinition y Clock, mismo resultado con el mismo Clock, y la revalidación usa el mismo componente),
+  test/FR-13-chunk-batch-write (AC-13.2: chunk de 100 y escritura por lotes JDBC) y test/FR-18-ai-swagger-ui (AC-18.2:
+  /docs de ai-service responde con Swagger UI); se añaden al plan ajustado del Sprint 8 en docs/07, después de C1."
+  Precisión: sin dependencias nuevas en ninguna (nada de ArchUnit). En `07` van como C1b, C1c y C1d, ≈ 0,5 h cada una.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/07-plan-de-sprints.md`.
+
+## Sprint 8 — Invariante de clean-1k (2026-12-05)
+- Rama `test/NFR-06-clean-1k-invariant` (C1; NFR-06, AC-11.3, casilla 42 de `08`). `SampleInvariantTest` añade
+  `clean-1k.csv, 1000` como tercera fila de su `@CsvSource`, con las mismas aserciones: contadores del lote frente a
+  `count(*)` escritos en el test, suma igual a `read_count`, cada `source_row_number` de 1..1000 una sola vez entre
+  `sales_transaction` y `quarantine_record`, y `correction_log` solo en filas `AUTO_CORRECTED`. Su javadoc menciona
+  AC-11.3 y deja de decir que cubre solo las muestras que ningún otro test pasa por el job. Ninguna aserción se quita ni
+  se relaja.
+- AC-11.3 ("ningún registro se descarta") queda cubierto por la comprobación de cada fila una sola vez y de la suma en
+  `clean-1k`, `dirty-10k` y `raw-natural-2k`; `dirty-1k`, por `Ac203MockEvaluationTest`.
+- Casilla 42 marcada (D361). `drift-legacy-headers` no aplica: su lote termina `REJECTED`.
+- Resultado de I1-antes: el hueco era **de documentación, no de detección**. Con el test sin cambiar, un
+  `auto_corrected_count` con uno de más en un lote sin cuarentena ya lo detectaba
+  `IngestionQueryEndpointTest.ac_14_1_aCompletedBatchShowsEveryFieldOfTheContract`, que sube un CSV limpio de 1 fila y
+  exige `autoCorrected` 0 en `counts`. Lo que faltaba era el invariante verificado por muestra en `clean-1k`, que es lo
+  que pide la casilla 42.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después):
+  - I1, `auto_corrected_count` + 1 cuando no hay cuarentena (`IngestionBatchRepository.complete`). Antes del cambio:
+    falla solo `IngestionQueryEndpointTest.ac_14_1_…`. Después: fallan ese y `SampleInvariantTest` con `clean-1k`.
+  - I2, el writer descarta la última fila cargada de un chunk sin cuarentena ni correcciones: fallan 13 tests, entre
+    ellos `SampleInvariantTest` con `clean-1k` y con `raw-natural-2k`, e `IngestionJobTest.ac_13_1_…`. `dirty-10k` no
+    falla: casi todos sus chunks tienen alguna fila sucia.
+- Suite limpia: 867 tests, 0 fallos (866 + el caso nuevo); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1 test/NFR-06-clean-1k-invariant (NFR-06, AC-11.3): añadir
+  clean-1k.csv, 1000 al @CsvSource de SampleInvariantTest con las mismas aserciones y la mención de AC-11.3 en su
+  javadoc, sin quitar ni relajar ninguna, declarado en Existing tests changed; las inyecciones I1 (antes y después) e I2
+  con la suite completa --rerun-tasks; la casilla 42 de docs/08 con su evidencia y la entrada en docs/CHANGELOG.md, con
+  las decisiones D358 a D362." Precisión del owner: si I1-antes lo detecta algún test, se anota con su nombre y la
+  entrada dice si el hueco era de detección o solo de documentación.
+- Decisiones:
+  - D358: `clean-1k` como tercera fila del mismo test parametrizado. | Reversible: sí | Aprobado por: owner.
+  - D359: AC-11.3 en el javadoc, sin renombrar el método. | Reversible: sí | Aprobado por: owner.
+  - D360: `dirty-1k` queda en `Ac203MockEvaluationTest` y `drift-legacy-headers` fuera por `REJECTED`. | Reversible: sí
+    | Aprobado por: owner.
+  - D361: casilla 42 con los dos tests y la nota de `drift-legacy-headers`. | Reversible: sí | Aprobado por: owner.
+  - D362: I1 antes y después del cambio. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `SampleInvariantTest` (una fila más en `@CsvSource` y el javadoc), ampliado sin quitar
+  ni relajar aserciones.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`, 🟠
+  `docs/08-definition-of-done.md`.
+
+## Sprint 8 — Pureza del validador (2026-12-05)
+- Rama `test/FR-06-validator-purity` (C1b; AC-06.4, hueco de la revisión de los Must). Dos clases de test nuevas, sin
+  código de producción, sin dependencias nuevas y sin tocar tests existentes:
+  - `ValidatorPurityTest.ac_06_4_theValidatorDependsOnlyOnItsSchemaAndItsClock`: por reflexión, un único constructor
+    `(SchemaDefinition, Clock)`, campos de instancia solo `SchemaDefinition`, `Clock` o `Map` y ninguna anotación. Escanea
+    con el JDK el bytecode del paquete `validation`, localizado desde `Validator.class` (el directorio de tests tiene el
+    mismo paquete y sus clases sí usan `java/nio`), exige que lo escaneado sean `ErrorCode`, `Text`, `Validator`,
+    `Violation` y `Whitespace` (anidadas incluidas), para que nunca pase en vacío, y que ninguna clase referencie
+    `java/io`, `java/nio`, `java/net`, `java/sql`, `javax/sql`, Spring, `System`, `Random`, `Thread` ni `SchemaLoader`
+    (D363, D367).
+  - `ValidatorPurityTest.ac_06_4_theSameClockGivesTheSameViolations`: dos instancias con el mismo reloj dan las mismas
+    violaciones en las 1998 filas parseadas de `clean-1k.csv` y `dirty-1k.csv` (leídas con `RawRecordReader` y el mapeo de
+    `SampleValidationTest`, cuyos helpers privados se repiten porque no se tocan tests existentes; nunca las etiquetas),
+    y la primera las repite en orden inverso. La fila con la fecha un segundo después del reloj, que `ac_06_7` ya da como
+    `OUT_OF_RANGE`, es válida con un reloj dos días posterior: el `Clock` inyectado es la única fuente de tiempo (D364).
+  - `ValidatorWiringTest.ac_06_4_theRevalidationUsesTheSameValidatorAsTheFirstValidation`, con el contexto de AC-20.3:
+    un único bean `Validator`, singleton, y es el campo `validator` del bean `CorrectionApplier`. `RecordProcessor`
+    (`@StepScope`) recibe ese único bean por tipo; no se comprueba sobre su instancia (D365).
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, `LocalDateTime.now()` en lugar de `now(clock)`: `ValidatorPurityTest.ac_06_4_theSameClockGivesTheSameViolations`
+    y `ValidatorTest.ac_06_7_theUpperDateBoundComesFromTheClock`.
+  - I2, una llamada a `java.nio.file.Files.exists` en `validate`: `ValidatorPurityTest.ac_06_4_theValidatorDependsOnlyOnItsSchemaAndItsClock`.
+  - I3, un `Set` de registros ya vistos que devuelve la lista vacía la segunda vez: 19 tests, entre ellos los dos de
+    `ValidatorPurityTest` y tests de `AdversarialSuiteTest`, `AiBudgetTest`, `IngestionJobTriageTest`,
+    `RecordProcessorTest` y `TriageRequestContractTest`.
+  - I4, `correctionApplier` con su propio `new Validator(schema, Clock.systemUTC())`:
+    `ValidatorWiringTest.ac_06_4_theRevalidationUsesTheSameValidatorAsTheFirstValidation`.
+- Suite limpia: 870 tests, 0 fallos (867 + 3); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1b test/FR-06-validator-purity (AC-06.4): ValidatorPurityTest
+  con la reflexión del constructor y los campos, el escaneo del bytecode del paquete validation solo con el JDK, el
+  mismo resultado con el mismo Clock sobre clean-1k y dirty-1k y la fecha relativa al reloj; ValidatorWiringTest con el
+  contexto de AC-20.3 comprobando un único Validator singleton que es el de CorrectionApplier; sin código de
+  producción, sin dependencias nuevas ni tests existentes cambiados; las inyecciones I1 a I4 con la suite completa
+  --rerun-tasks y la entrada en docs/CHANGELOG.md, con las decisiones D363 a D367." Precisiones del owner: el
+  directorio desde `Validator.class` con las cinco clases exigidas; las filas con `RawRecordReader` y sin etiquetas; lo
+  nuevo de la fecha es el reloj posterior; todos los tests que falla cada inyección.
+- Decisiones:
+  - D363: pureza por reflexión y escaneo del bytecode con el JDK. | Reversible: sí | Aprobado por: owner.
+  - D364: determinismo con dos instancias, orden inverso y fecha relativa al reloj. | Reversible: sí | Aprobado por:
+    owner.
+  - D365: el mismo componente, en el contexto real sobre `CorrectionApplier`. | Reversible: sí | Aprobado por: owner.
+  - D366: clases nuevas con `ac_06_4` en el nombre. | Reversible: sí | Aprobado por: owner.
+  - D367: `SchemaLoader` en la lista prohibida; el resto del paquete `schema` son datos. | Reversible: sí | Aprobado
+    por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Chunk y escritura por lotes (2026-12-05)
+- Rama `test/FR-13-chunk-batch-write` (C1c; AC-13.2, hueco de la revisión de los Must). Dos clases de test nuevas, sin
+  código de producción, sin dependencias nuevas y sin tocar tests existentes:
+  - `BatchWriteTest.ac_13_2_eachTableOfAChunkIsWrittenWithOneJdbcBatch`, con el contexto de `ProcessedRecordWriterTest`:
+    el `DataSource` real detrás de un `java.lang.reflect.Proxy` que solo cuenta las llamadas de cada `PreparedStatement`
+    de un `INSERT` y delega todo sin cambios (`getMetaData`, `unwrap`, `close`...). Un chunk de 100 registros (80
+    directos, 10 autocorregidos con una corrección cada uno y 10 en cuarentena, procesados con el `RecordProcessor` y el
+    `CorrectionApplier` reales) pasa por `ProcessedRecordWriter` con los tres writers reales. Para `sales_transaction`
+    (90), `correction_log` (10) y `quarantine_record` (10): un `prepareStatement`, tantos `addBatch` como filas, un
+    `executeBatch` y ningún `executeUpdate`, `execute` ni `executeLargeUpdate`; las filas están en el PostgreSQL real
+    (D368, D369).
+  - `ChunkSizeTest.ac_13_2_theRecordsStepCommitsInChunksOfOneHundred`, con el contexto de AC-20.3: `pipemend.chunk-size`
+    vale 100 en el contexto; `clean-1k` por el job real; la `StepExecution` de `processRecordsStep` es de
+    `ChunkOrientedStep` (`batch.stepType`), con `readCount` y `writeCount` 1000, 0 rollbacks y `commitCount` 10 (D370).
+    La regla sale de `spring-batch-core` 6.0.5, `org.springframework.batch.core.step.item.ChunkOrientedStep`:
+    `processNextChunk` usa `processChunkSequentially` sin `TaskExecutor`, que llama a
+    `stepExecution.incrementCommitCount()` tras `writeChunk` y vuelve antes de contar cuando `readChunk` devuelve un
+    chunk vacío (la lectura final de `null`). 1000 filas en chunks de 100 son 10 commits.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, `${PIPELINE_CHUNK_SIZE:1000}` en `application.yml`: `ChunkSizeTest` (por la aserción de la propiedad),
+    `AiBudgetTest.ac_08_6_aRestartGetsNoNewBudget` e `IngestionJobTest.ac_04_4_aRestartAfterAFailedChunkResumesWithoutDuplicates`.
+  - I2, `sales_transaction` escrita fila a fila (un chunk de un elemento por fila): `BatchWriteTest`.
+  - I3, lo mismo con `quarantine_record`: `BatchWriteTest`.
+  - I4, `.chunk(50)` en `IngestionJobConfiguration` con la propiedad intacta en 100: `ChunkSizeTest`, por `commitCount`
+    ("expected: 10L but was: 20L", comprobado aparte con solo ese test).
+- Suite limpia: 872 tests, 0 fallos (870 + 2); `spotlessCheck` limpio.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1c test/FR-13-chunk-batch-write (AC-13.2): BatchWriteTest con un
+  Proxy del JDK que solo cuenta sobre el DataSource real y los tres writers reales, exigiendo un executeBatch por tabla y
+  chunk; ChunkSizeTest con el contexto de AC-20.3, la propiedad en 100 y la StepExecution de processRecordsStep sobre
+  clean-1k con el commitCount fijado citando la regla de Spring Batch 6; sin código de producción, sin dependencias
+  nuevas ni tests existentes cambiados; las inyecciones I1 a I3 con la suite completa --rerun-tasks y la entrada en
+  docs/CHANGELOG.md, con las decisiones D368 a D371." Precisiones del owner: la inyección I4 (`.chunk(50)`); al menos 2
+  filas de cada tipo en el chunk; el proxy delega todo lo que no cuenta; la clase y el método de Spring Batch 6 citados.
+- Decisiones:
+  - D368: lotes JDBC demostrados con un `Proxy` del JDK que cuenta y delega, sobre el `DataSource` real. | Reversible: sí
+    | Aprobado por: owner.
+  - D369: se comprueban los tres writers del chunk. | Reversible: sí | Aprobado por: owner.
+  - D370: chunk de 100 con la `StepExecution` real y la regla de `ChunkOrientedStep` citada. | Reversible: sí |
+    Aprobado por: owner.
+  - D371: clases nuevas con `ac_13_2` en el nombre. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Swagger UI de ai-service (2026-12-05)
+- Rama `test/FR-18-ai-swagger-ui` (C1d; AC-18.2, hueco de la revisión de los Must). Nuevo `ai-service/tests/test_swagger_ui.py`,
+  sin código de producción, sin dependencias nuevas y sin tocar tests existentes (D372):
+  - `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`: `GET /docs` da `200` `text/html` con `SwaggerUIBundle`
+    y `url: '/openapi.json'`, y las URL externas del HTML son exactamente tres.
+  - `test_ac_18_2_openapi_json_serves_the_spec_of_the_app`: `GET /openapi.json` da `200` `application/json`, igual a
+    `app.openapi()`, con `openapi` 3.x y el título "PipeMend ai-service".
+  - Sin red (D373): `TestClient` llama a la app ASGI en el mismo proceso, el test solo lee el HTML y nunca descarga los
+    recursos del CDN, y el bloqueo automático de `ai-service/tests/conftest.py` (solo loopback) haría fallar cualquier
+    conexión.
+- Hallazgo y limitación para el README de C5 (D374): el HTML de `/docs` que genera FastAPI 0.141.1 pide al navegador
+  `https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js` y `…/swagger-ui.css` (versión mayor sin
+  fijar) y el favicon `https://fastapi.tiangolo.com/img/favicon.png`. El servidor no hace ninguna llamada, pero sin
+  internet el navegador no dibuja `/docs`; `/openapi.json` sí se sirve. No se cambia en esta rama: servir los recursos en
+  local sería código de producción con archivos nuevos o una dependencia. `uv.lock` fija FastAPI, así que la lista solo
+  cambia al actualizarlo a propósito; entonces se revisa la limitación (comentario en el test).
+- Inyecciones (suite completa de `ai-service`: `pytest`, `ruff check`, `ruff format --check`, `mypy app`; archivo
+  restaurado después); todos los tests que fallan:
+  - I1, `docs_url=None`: `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`.
+  - I2, `openapi_url="/spec.json"`: los dos tests de `test_swagger_ui.py`.
+  - I3, `docs_url=None` y una ruta `/docs` propia (`include_in_schema=False`) con `get_swagger_ui_html` y otro
+    `swagger_js_url` (unpkg): `test_ac_18_2_docs_serves_swagger_ui_pointing_at_the_spec`, por la lista de URL externas
+    (comprobado aparte: sobra la de unpkg y falta la de jsdelivr).
+  - En las tres, `ruff`, `format` y `mypy` limpios.
+- Suite limpia: 903 tests, 0 fallos (901 + 2); `ruff check`, `ruff format --check` y `mypy app` limpios.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C1d test/FR-18-ai-swagger-ui (AC-18.2): test_swagger_ui.py en
+  ai-service con /docs sirviendo el HTML de Swagger UI que apunta a /openapi.json y la lista exacta de URL externas, y
+  /openapi.json igual a app.openapi(), con TestClient en proceso y el bloqueo de red de conftest.py, sin descargar nada
+  del CDN; sin código de producción, sin dependencias nuevas ni tests existentes cambiados; las inyecciones I1 a I3 con
+  la suite completa de ai-service y la entrada en docs/CHANGELOG.md con el hallazgo del CDN como limitación para el
+  README, con las decisiones D372 a D374." Precisiones del owner: I3 con la ruta propia y otro `swagger_js_url`, no
+  `docs_url="/swagger"`; comentario en el test sobre `uv.lock` y la limitación del README.
+- Decisiones:
+  - D372: archivo nuevo con `test_ac_18_2_…`. | Reversible: sí | Aprobado por: owner.
+  - D373: sin red con `TestClient` en proceso y el bloqueo de `conftest.py`. | Reversible: sí | Aprobado por: owner.
+  - D374: el CDN de Swagger UI como hallazgo y limitación para el README, sin cambiarlo aquí. | Reversible: sí |
+    Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Cobertura en la CI (2026-12-05)
+- Rama `ci/NFR-16-coverage` (C2; NFR-16, casilla 57 de `08`). Los umbrales de NFR-16 pasan a ser obligatorios en la CI
+  (D375): líneas ≥ 70 % en cada servicio y ≥ 90 % en `validation`, `policy`, `verifiers` y `transform` (la casilla 57
+  no nombra el transformador; NFR-16 sí, y manda), más `app/domain/rules.py` ≥ 90 % en `ai-service`.
+  - `pipeline-service/build.gradle.kts`: plugin `jacoco` de Gradle 9.8.0 con `toolVersion` 0.8.15 fijada (la de C0, con
+    soporte de Java 25), `test` `finalizedBy(jacocoTestReport)` con XML y `jacocoTestCoverageVerification` con dos
+    reglas de `LINE`: el conjunto ≥ 0,70 y `PACKAGE` con los cuatro paquetes por nombre exacto, sin comodines, ≥ 0,90
+    (D376). Sin exclusiones (D379). La verificación lleva `dependsOn(tasks.test)`: sin él, si falta
+    `build/jacoco/test.exec` las reglas se saltan en lugar de fallar, y la puerta saldría verde sin comprobar nada.
+  - `ai-service`: `pytest-cov==7.1.0` en el grupo `dev` (arrastra `coverage==7.18.0`, en `uv.lock`; la imagen no lo
+    lleva, usa `--no-dev`) (D377). No va en `addopts`: las corridas parciales en local no cambian.
+  - `.github/workflows/ci.yml` (D378): paso nuevo "Coverage (JaCoCo)" tras "Test" en `pipeline-service`; en
+    `ai-service`, "Test" pasa a `uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=70` y un paso nuevo
+    "Coverage of rules.py" ejecuta `uv run coverage report --include=app/domain/rules.py --fail-under=90`. Ningún paso
+    se quita ni se relaja.
+  - `.gitignore` ignora `.coverage`; `AGENTS.md` lleva los comandos de cobertura, iguales a los de la CI (D380).
+- Comprobado en local con el `dependsOn`:
+  - Tras `./gradlew test`, `./gradlew jacocoTestCoverageVerification` sale con `:test`, `:jacocoTestReport` y la
+    verificación UP-TO-DATE en 0,8 s: el paso de cobertura de la CI no repite los tests.
+  - Con `rm -rf build/jacoco`, `./gradlew jacocoTestCoverageVerification` ejecuta `:test`, verifica y vuelve a escribir
+    `test.exec` (104 s): ya no se salta.
+  - J1 con `./gradlew jacocoTestCoverageVerification` solo: ejecuta `:test` y falla con "Rule violated for package
+    com.pipemend.pipeline.validation: lines covered ratio is 0.85, but expected minimum is 0.90".
+  - `./gradlew test --rerun-tasks` tarda 97 s sin JaCoCo y 109 s con él.
+- Cobertura medida en esta rama: `pipeline-service` 2498 / 2545 (98,2 %); `validation` 171 / 174 (98,3 %); `policy`
+  139 / 140 (99,3 %); `verifiers` 259 / 266 (97,4 %); `transform` 19 / 19 (100 %); `ai-service` 944 / 948 (99,58 %);
+  `rules.py` 32 / 32 (100 %).
+- Inyecciones con los comandos de la CI, archivo restaurado después (D381):
+  - J1, 25 líneas sin tests en `Validator.java`: "Rule violated for package com.pipemend.pipeline.validation: lines
+    covered ratio is 0.85, but expected minimum is 0.90". El primer intento, con una clase nueva en el paquete, falló
+    antes por `ValidatorPurityTest`, que exige exactamente sus cinco clases.
+  - J2, una clase con 3 líneas sin tests en `transform`: "Rule violated for package com.pipemend.pipeline.transform:
+    lines covered ratio is 0.76, but expected minimum is 0.90".
+  - J3, el mínimo global a 0,99 solo en la inyección: "Rule violated for bundle pipeline-service: lines covered ratio is
+    0.98, but expected minimum is 0.99".
+  - P1, una función de 5 líneas sin tests en `rules.py`: el paso "Test" pasa (99,06 % global) y "Coverage of rules.py"
+    sale con código 2 (`rules.py` 33 / 38, 87 %).
+  - P2, `--cov-fail-under=99.9` solo en la inyección: "FAIL Required test coverage of 99.9% not reached. Total coverage:
+    99.58%".
+- Corrida limpia de los pasos de ambos jobs: `spotlessCheck`, imagen de test, `./gradlew test`, `jacocoTestCoverageVerification`
+  y `bootJar`; `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy app`, `pytest` con cobertura (99,58 %) y
+  `rules.py` (100 %). Todo limpio.
+- Casilla 57 marcada.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C2 ci/NFR-16-coverage (NFR-16, casilla 57): el plugin jacoco de
+  Gradle con toolVersion 0.8.15 y jacocoTestCoverageVerification (LINE global ≥ 0,70; validation, policy, verifiers y
+  transform ≥ 0,90); pytest-cov==7.1.0 como dependencia de desarrollo en ai-service con --cov-fail-under=70 en el paso
+  Test y un paso para rules.py ≥ 90; un paso nuevo de cobertura en el job de pipeline-service en
+  .github/workflows/ci.yml sin quitar pasos ni bajar umbrales; sin exclusiones; los comandos en AGENTS.md; las
+  inyecciones J1 a J3 y P1 a P2 con los comandos de la CI; la casilla 57 de docs/08 y la entrada en docs/CHANGELOG.md,
+  con las decisiones D375 a D382." Precisiones del owner: comprobar que el paso de cobertura no repite los tests;
+  `.coverage` en `.gitignore`; `includes` por nombre exacto; el mensaje de J1 y los tiempos de `./gradlew test`; antes
+  del commit, `dependsOn(tasks.test)` en la verificación para que nunca se salte sin `test.exec`.
+- Decisiones:
+  - D375: umbrales de NFR-16, transformador incluido, más `rules.py` ≥ 90 %. | Reversible: sí | Aprobado por: owner.
+  - D376: JaCoCo 0.8.15 con el plugin de Gradle y contador `LINE`. | Reversible: sí | Aprobado por: owner.
+  - D377: `pytest-cov==7.1.0` de desarrollo. | Reversible: sí | Aprobado por: owner.
+  - D378: un paso nuevo en Java; "Test" más estricto y un paso para `rules.py` en `ai-service`. | Reversible: sí |
+    Aprobado por: owner.
+  - D379: sin exclusiones. | Reversible: sí | Aprobado por: owner.
+  - D380: los comandos de cobertura en `AGENTS.md`. | Reversible: sí | Aprobado por: owner.
+  - D381: demostración con inyecciones locales y los comandos de la CI. | Reversible: sí | Aprobado por: owner.
+  - D382: `tools` queda fuera. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠 `AGENTS.md`,
+  🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — CI: imágenes y secretos (2026-12-05)
+- Rama `ci/sprint-8-ci` (C3; NFR-01, NFR-14; casilla 58 de `08`). Dos jobs nuevos en `.github/workflows/ci.yml`, en
+  paralelo con los existentes; `permissions: contents: read` sin cambios, sin secrets nuevos y sin tocar ningún paso:
+  - `compose-images` (D383): `docker compose --env-file .env.example build`. Construye las imágenes de `ai-service` y
+    `pipeline-service` desde un checkout limpio, sin levantar nada y sin leer ningún `.env`.
+  - `secrets` (D384, D385): checkout con `fetch-depth: 0`; el binario oficial de `gitleaks` v8.30.1
+    (`gitleaks_8.30.1_linux_x64.tar.gz`) se descarga en `$RUNNER_TEMP`, se verifica con `sha256sum -c` contra
+    `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, tomado de
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt (comprobado contra el
+    archivo descargado), se extrae fuera del checkout y se ejecuta `gitleaks git --redact --no-banner --exit-code 1 .`
+    con la configuración por defecto, sin allowlist. Sin `gitleaks-action`: con un repo personal no pediría licencia,
+    pero usaría `GITHUB_TOKEN` y sería una action de terceros más.
+- Pruebas en local, con el script del paso leído del propio `ci.yml` (D387); de `gitleaks` solo conteos:
+  - Línea base sobre el repo: código 0, 168 commits escaneados, 0 hallazgos.
+  - G1, repo desechable del scratchpad (`git init`, fuera del proyecto, sin remoto) con un token falso de forma `ghp_`
+    generado al momento: código 1, 1 hallazgo.
+  - G2, el checksum alterado: `sha256sum -c` falla y no se ejecuta nada.
+  - G3, el token falso entra en un commit y se borra en el siguiente (no está en `HEAD`): código 1, 1 hallazgo; escanea
+    el historial, no solo `HEAD`.
+  - Los repos desechables se borran al terminar. Sin `--verbose` el log no muestra ningún detalle del hallazgo; con
+    `--redact`, tampoco lo mostraría si se añadiera.
+  - D1, `RUN false` al final de `ai-service/Dockerfile`, y D2, lo mismo en `pipeline-service/Dockerfile`: el build falla
+    en ambos ("failed to solve"). Build limpio: código 0. En local con `-p pipemend-ci` para no sobrescribir las imágenes
+    del owner; las imágenes `pipemend-ci-*` se borran después y las del owner siguen intactas.
+- Hallazgo sobre los commits escaneados: `gitleaks git` no cuenta los merges. En este repo, 168 commits escaneados
+  frente a `git rev-list --count HEAD` = 250 y `git rev-list --no-merges --count HEAD` = 168. En G3 contó 2 de 3: el
+  commit que solo borra el archivo no entra en la cuenta. La comprobación del log del job tras el push se hace contra
+  `git rev-list --no-merges --count HEAD` del PR, no contra `--count`.
+- El build en frío de `pipeline-service` (Gradle dentro de la imagen, sin caché) tardó más de 10 minutos en local; en la
+  CI se mide tras el push (D389).
+- Casilla 58 marcada (D388). La 59 ("CI verde en la rama principal") se marca en C7, cuando la ejecución de CI en `main`
+  sobre un merge que incluya estos jobs salga en verde, comprobado con `gh run list --branch main --workflow CI` en
+  solo lectura y citando su id.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C3 ci/sprint-8-ci (NFR-14, NFR-01; casilla 58): en
+  .github/workflows/ci.yml, un job compose-images con docker compose --env-file .env.example build sin levantar servicios
+  ni leer .env, y un job secrets con checkout fetch-depth: 0 y el binario oficial de gitleaks v8.30.1 con sha256 fijado
+  y verificado, ejecutado como gitleaks git --redact --no-banner --exit-code 1; permissions: contents: read sin cambios,
+  sin secrets nuevos ni pasos quitados; la línea base local en modo git con --redact; las pruebas D1, D2, G1 y G2 en
+  local (secreto falso solo en un repo desechable del scratchpad, sin push); la casilla 58 de docs/08 y la entrada en
+  docs/CHANGELOG.md, con la casilla 59 para C7; con las decisiones D383 a D389." Precisiones del owner: G3 (secreto
+  borrado en un commit posterior); el binario en `$RUNNER_TEMP`; la URL del `checksums.txt`; solo conteos de `gitleaks`.
+- Decisiones:
+  - D383: job `compose-images` sin levantar servicios ni `.env`. | Reversible: sí | Aprobado por: owner.
+  - D384: binario oficial de `gitleaks` v8.30.1 con sha256 fijado y verificado, sin actions nuevas. | Reversible: sí |
+    Aprobado por: owner.
+  - D385: job `secrets` con `fetch-depth: 0`, `--redact` y la configuración por defecto. | Reversible: sí | Aprobado
+    por: owner.
+  - D386: permisos, secrets y pasos existentes sin cambios. | Reversible: sí | Aprobado por: owner.
+  - D387: pruebas de fallo en local, el secreto falso solo en repos desechables del scratchpad. | Reversible: sí |
+    Aprobado por: owner.
+  - D388: casilla 58 aquí; la 59 en C7. | Reversible: sí | Aprobado por: owner.
+  - D389: sin caché de buildx por ahora; se mide la duración tras el push. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠
+  `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Script de demo (2026-12-05)
+- Rama `feat/demo-script` (C4; casilla 63 de `08`, la parte de la demo). Nuevo `scripts/demo.sh`, ejecutable, en bash
+  estricto (`set -euo pipefail`) con `curl` y `jq`, contra un stack de `docker compose` ya levantado y solo con la API
+  pública de `06`:
+  - Salud (`/actuator/health`, A.3 `/health`) y guarda del proveedor por A.4 `/v1/info`: si no es `mock`, sale con 4
+    antes de cualquier otra llamada, salvo `--allow-real-provider` (D391). Nunca lee `.env`.
+  - B.6: comprueba que `clean-1k.csv` y `dirty-1k.csv` están listadas y las lanza; un `409 DUPLICATE_INGESTION`
+    reutiliza `existingBatchId`, así que se puede repetir sin `down -v` (D390).
+  - B.2 cada segundo: `RECEIVED` y `RUNNING` esperan; `COMPLETED` sigue; `FAILED` y `REJECTED` salen con 7 imprimiendo
+    `failureReason`; cualquier otro estado, con 5; pasado `DEMO_TIMEOUT_SECONDS` (180 por defecto), con 6.
+  - Por lote: `counts`, `durationMs` y el invariante `read = direct + autoCorrected + quarantined` (si no, 8).
+  - B.3 de `dirty-1k`, tres correcciones de B.5 y dos registros de cuarentena con su detalle de B.4 (motivo, severidad y
+    `summary`). Lo que viene de los datos se imprime sin caracteres de control (`gsub("[\u0000-\u001f\u007f]"; "")`) y
+    nunca se imprime el registro crudo; un valor `null` sale como `null`, sin comillas.
+  - Configuración por variables de entorno (`PIPEMEND_API_URL`, `PIPEMEND_AI_URL`, `DEMO_TIMEOUT_SECONDS`), `curl -sS
+    --max-time 10` por petición y códigos de salida 0 ok, 1 uso, 2 API inalcanzable o no sana, 3 falta una dependencia,
+    4 proveedor no `mock`, 5 respuesta inesperada, 6 tiempo agotado, 7 lote `FAILED` o `REJECTED`, 8 invariante roto
+    (D392, D393).
+  - No cubre la IA apagada del guion de `08` §3.5 (paso 8), que exige parar un contenedor: queda para C7 (D396).
+- Verificación: `bash -n` y `shellcheck` v0.10.0 (imagen `koalaman/shellcheck:v0.10.0`, solo en local; D394) sin
+  avisos. Corridas reales con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000 docker compose -p
+  pipemend-demo --env-file .env.example up --build -d` y `down -v --rmi local` al terminar:
+  - Primera corrida, código 0: `clean-1k` 1000 directas en 433 ms; `dirty-1k` 950 directas, 30 autocorregidas y 20 en
+    cuarentena en 614 ms; 44 solicitudes de IA sin caché, 6 aciertos y 0 llamadas al LLM; correcciones TRIM 3,
+    NORMALIZE_CASE 3, PARSE_DATE 9, PARSE_NUMBER 12, MAP_TO_ENUM 6 y NULLIFY_TOKEN 3; cuarentena `AI_REVIEW_REQUIRED` 20.
+  - Segunda corrida, código 0: los dos `409` reutilizan los lotes y los números son los mismos.
+  - Guarda: `PIPEMEND_AI_URL` hacia un servidor estático en loopback cuyo `/v1/info` dice `anthropic`: código 4, sin
+    ninguna llamada a la ingesta. Sin `jq` en el `PATH`: código 3. API en un puerto cerrado: código 2. Argumento
+    desconocido: código 1.
+  - Tras corregir el formato de `null` en las correcciones, una tercera corrida: código 0.
+- Compatibilidad con el bash 3.2 de macOS: sin `declare -A`. Los lotes van en un array indexado paralelo a `SAMPLES`
+  (`BATCH_IDS[i]`) y los bucles recorren el índice; el comportamiento no cambia. Verificado de nuevo: `bash -n` y
+  `shellcheck` v0.10.0 limpios; en la imagen `bash:3.2` (GNU bash 3.2.57), `bash -n` limpio, `--help` con código 0 y la
+  prueba sin `jq` con código 3. Con un stack nuevo en `-p pipemend-demo` y los mismos puertos alternos (arranque en 18
+  s con la caché de build), una corrida con código 0 (los mismos números: `clean-1k` 1000 directas; `dirty-1k` 950,
+  30 y 20; 44 solicitudes y 6 aciertos de caché) y la del `409` con código 0; `down -v --rmi local` al terminar.
+- README y `AGENTS.md` sin cambios: la demo entra en el README en C5 (D395).
+- Aprobación del owner (2026-12-05): "Apruebo la rama C4 feat/demo-script (casilla 63, demo): scripts/demo.sh en bash
+  estricto con curl y jq, solo la API pública de docs/06 contra el stack ya levantado (salud, guarda de proveedor por
+  /v1/info con salida 4 salvo --allow-real-provider, muestras clean-1k y dirty-1k con el 409 reutilizando
+  existingBatchId, espera con timeout, invariante, métricas, ejemplos de corrección y cuarentena), sin leer .env, con la
+  tabla de códigos de salida; verificado con bash -n, shellcheck v0.10.0 en Docker, dos corridas reales en -p
+  pipemend-demo --env-file .env.example con puertos alternos y down -v, y las pruebas de guarda, dependencias y API
+  caída; README y AGENTS.md para C5; la entrada en docs/CHANGELOG.md, con las decisiones D390 a D396." Precisiones del
+  owner: puertos alternos por variables del shell y `down -v --rmi local`; `RECEIVED`/`RUNNING` esperan, `FAILED`/
+  `REJECTED` salen con 7 y `failureReason`, cualquier otro estado con 5; lo que viene de los datos sin caracteres de
+  control y nunca el registro crudo; antes del commit, sin `declare -A` para el bash 3.2 de macOS.
+- Decisiones:
+  - D390: `clean-1k` y `dirty-1k` por el endpoint de muestras, idempotente con el `409`. | Reversible: sí | Aprobado
+    por: owner.
+  - D391: guarda del proveedor por `/v1/info`; nunca lee `.env`. | Reversible: sí | Aprobado por: owner.
+  - D392: variables de entorno, timeouts y tabla de códigos de salida. | Reversible: sí | Aprobado por: owner.
+  - D393: `bash`, `curl` y `jq`, comprobadas al inicio. | Reversible: sí | Aprobado por: owner.
+  - D394: `shellcheck` v0.10.0 en Docker, solo en local. | Reversible: sí | Aprobado por: owner.
+  - D395: README y `AGENTS.md` para C5. | Reversible: sí | Aprobado por: owner.
+  - D396: la IA apagada del guion, en C7. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — README completo (2026-12-05)
+- Rama `docs/readme-v1` (C5; casillas 36, 63, 64, 67 y 68 de `08`). `README.md` reescrito en inglés (D397): pitch de
+  tres líneas, diagrama Mermaid del flujo ETL (de `04` §4 y §5), stack, quickstart, demo de cinco minutos con
+  `scripts/demo.sh`, captura de texto de una corrida real, resultados de evaluación, decisiones clave (ADR-0001 a
+  ADR-0009), "How to switch LLM provider", limitaciones y alcance, roadmap, tests, documentación, Status y licencia.
+  - Sin GIF (D398), por el punto de control del inicio del Sprint 8 (D350): la captura es la salida de una corrida real
+    de `scripts/demo.sh` con `mock` el 2026-12-05, pegada sin tocar, con una línea que dice que ids y duraciones varían
+    y que corrió en los puertos alternos 18080 y 18000. El motivo queda aquí y en la casilla 63, no en el README.
+  - Resultados (D399): enlaces a los dos reportes de `reports/` con una línea de qué mide cada uno, sin números escritos
+    a mano; la línea de NFR-10 aprobada en el cierre del Sprint 7, enlazada al CHANGELOG.
+  - "How to switch LLM provider" (D402): `mock` (CI y su reporte), `openai_compatible` (Ollama en CPU, corrida 1 de
+    "Sprint 5 — Prueba manual con LLM real": el lote terminó `COMPLETED` y las llamadas lentas degradaron a
+    `AI_UNAVAILABLE`) y `anthropic` (el reporte de `claude-haiku-5-5`), con la advertencia en negrita de configurar un
+    límite de gasto, los topes `AI_MAX_CALLS_PER_BATCH` y `LLM_MAX_CALLS_PER_DAY` y la guarda de `demo.sh`. Sin
+    corridas de pago.
+  - Limitaciones (D403): las cinco mínimas de la casilla 68; Swagger UI de `ai-service` desde el CDN (C1d); bash 3.2+,
+    `curl` y `jq` para `demo.sh`; un `200` vacío en `/health` de `ai-service` haría fallar `/actuator/health` en lugar
+    de dar la IA como desconocida (leído en el código, no reproducido); la variabilidad de `NULLIFY_TOKEN` con el LLM
+    real y NFR-13 sin medir; NFR-10 de un solo portátil y NFR-18 solo en Linux amd64; `SCHEMA_DRIFT_UNRESOLVED` sin
+    FR-05.
+  - Alcance (D400, casilla 36): tabla de FR-02, 03, 05, 16, 20, 21 y 22 y de NFR-10, 13, 15 y 18 con su estado y
+    motivo, de `02`, `03` y este CHANGELOG.
+  - Roadmap, cada punto con su fuente en `/docs`: FR-05 y FR-02 (notas de recorte de `02`: "queda como siguiente
+    paso"); FR-21 y FR-22 (recortados en `02`); un prompt nuevo para `NULLIFY_TOKEN` ("Sprint 7 — Cierre", pendientes:
+    "cambiar el prompt pediría `triage_v2`"); Swagger UI servido en local ("Sprint 8 — Swagger UI de ai-service",
+    D374); autenticación, dashboard visual, reprocesado automático de la cuarentena y deduplicación entre filas (`01`,
+    tabla "Fuera del alcance", "Mejora futura"); capa analítica ELT/dbt (`01`, misma tabla, "Posible fase 2"); perfil
+    opcional de observabilidad en Compose (`01` X-15, "Could solo después de `v1.0`"). `AsyncItemProcessor` no entra:
+    está en X-10.
+  - Status (D405): "Sprint 8 of 8 in progress"; `v1.0` se declara tras la aceptación final (C7).
+- Swagger (D401, casilla 64): **queda abierta.** Recorriendo con `jq` `/v3/api-docs` y `/openapi.json` en el stack de
+  verificación, las 9 operaciones de `/api/v1`, `/actuator/health` y las 3 de `ai-service` tienen `summary`,
+  `description` y un ejemplo por respuesta con cuerpo (lo exigen ya `OpenApiDocumentationTest.ac_18_3_…`,
+  `d282_theActuatorHealthOfPartBIsDocumentedLikeTheRest` y `test_openapi_docs.py`). Pero el Swagger del pipeline
+  también lista `/actuator`, `/actuator/metrics`, `/actuator/metrics/{requiredMetricName}` y `/actuator/info` sin
+  `description` ni ejemplos. Arreglarlo es código (documentarlas u ocultarlas de la spec): otra rama con su plan.
+- Verificación (D404):
+  - Comprobación de enlaces del README (script desechable): 25 enlaces relativos, 0 rotos; los 2 externos no se
+    descargan.
+  - Suite de `tools`: 42 tests, incluido el de enlaces a `reports/`.
+  - Un `git clone` del repo en el scratchpad solo como checkout limpio; los comandos, desde el README nuevo: en el clon,
+    `cp .env.example .env` (su propio `.env`) y `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000
+    docker compose -p pipemend-readme up --build -d --wait`; las cinco URL del quickstart (ambos Swagger, ambos health
+    y `/v1/info`) dan `200`; `scripts/demo.sh` con las URL alternas, código 0; `down -v --rmi local` y el clon borrado.
+    Los volúmenes e imágenes del owner siguen intactos.
+- Casillas 36, 63, 67 y 68 marcadas; la 64, abierta.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C5 docs/readme-v1 (casillas 36, 63, 64, 67 y 68): README completo
+  en inglés con pitch, diagrama Mermaid, stack, quickstart, demo de 5 minutos con scripts/demo.sh y una captura de
+  texto de una corrida real en lugar de GIF, resultados con enlaces a reports/ sin números a mano y la línea de NFR-10
+  ya aprobada, decisiones clave con enlaces a los ADR, "How to switch LLM provider" apoyada en Ollama (Sprint 5) y Haiku
+  (B4) con la advertencia de límite de gasto y sin corridas de pago, limitaciones y alcance con la tabla de FR y NFR
+  Should, y roadmap; Status en "Sprint 8 of 8 in progress"; la revisión de ambos Swagger con los tests de AC-18.3 (un
+  hueco sería otra rama); la verificación con la suite de tools, la comprobación de enlaces y el README seguido en un
+  clon desechable con puertos alternos y down -v --rmi local; las casillas 36, 63, 64, 67 y 68 de docs/08 y la entrada
+  en docs/CHANGELOG.md, con las decisiones D397 a D405." Precisiones del owner: roadmap sin `AsyncItemProcessor` y con
+  la fuente de cada punto; la línea de la captura (mock, fecha, ids y duraciones variables); la limitación del health
+  por su efecto visible, sin nombres de clases.
+- Decisiones:
+  - D397: estructura del README en inglés. | Reversible: sí | Aprobado por: owner.
+  - D398: sin GIF; captura de texto de `demo.sh`. | Reversible: sí | Aprobado por: owner.
+  - D399: resultados por enlaces y la línea de NFR-10 ya aprobada. | Reversible: sí | Aprobado por: owner.
+  - D400: casilla 36 con la tabla de Should y Could. | Reversible: sí | Aprobado por: owner.
+  - D401: casilla 64 por tests y revisión a mano; un hueco es otra rama. | Reversible: sí | Aprobado por: owner.
+  - D402: casilla 67 con `mock`, Ollama y Haiku, sin corridas de pago. | Reversible: sí | Aprobado por: owner.
+  - D403: casilla 68 con las mínimas y las añadidas. | Reversible: sí | Aprobado por: owner.
+  - D404: verificación en un clon desechable, enlaces y `tools`. | Reversible: sí | Aprobado por: owner.
+  - D405: Status "Sprint 8 of 8 in progress". | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`. `README.md`, nombrado en la frase.
+
+## Sprint 8 — Swagger de actuator (2026-12-05)
+- Rama `docs/NFR-09-actuator-openapi` (NFR-09, AC-18.3; casilla 64 de `08`), por decisión del owner sobre el hueco que
+  dejó abierto C5: las cuatro operaciones de actuator que el Swagger de `pipeline-service` mostraba sin descripción ni
+  ejemplos.
+- `OpenApiConfiguration`: un segundo `OpenApiCustomizer`, `actuatorEndpointsDocumentation`, con el mismo mecanismo que
+  `/actuator/health` (D406). `GET /actuator`, `/actuator/info`, `/actuator/metrics` y
+  `/actuator/metrics/{requiredMetricName}` llevan `description` y, en su `200`, una descripción y un ejemplo para cada
+  tipo de contenido que declara springdoc. Los `summary` de springdoc se conservan; no se quita ni se oculta nada y
+  `management.endpoints` no cambia. El javadoc de la clase ya no dice que `info` y `metrics` quedan con la
+  documentación genérica.
+  - Ejemplos con la forma de las respuestas reales, comprobada en un stack aparte (`-p pipemend-probe`, puertos
+    alternos, `down -v --rmi local`): `/actuator` con `_links` de los seis enlaces que responde; `/actuator/info` con
+    `{}`, porque no hay contribuidores; `/actuator/metrics` con `names`, incluidos los medidores `pipemend.*` de NFR-09,
+    que la descripción aclara que aparecen tras el primer lote (sin lotes no hay ninguno); el detalle con
+    `pipemend.records.processed` (`name`, `measurements`, `availableTags`, sin `description` ni `baseUnit`, que el
+    contador no define).
+  - El `404` de `/actuator/metrics/{requiredMetricName}`: la respuesta real a un medidor inexistente es `404` con
+    `Content-Length: 0`, sin cuerpo. Se documenta solo con su descripción ("No meter with that name; the body is
+    empty"), sin `content` (D408).
+- `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`, método nuevo (D409): las rutas
+  `/actuator*` de la spec son exactamente cinco operaciones (las cuatro y `/actuator/health`); cada respuesta con cuerpo
+  pasa por el mismo `assertDocumented`; la única respuesta sin cuerpo es el `404` del detalle, con descripción, y
+  `GET /actuator/metrics/no.such.meter` responde `404` con el cuerpo vacío; las claves de primer nivel de cada ejemplo
+  existen en la respuesta real del mismo endpoint (`jvm.memory.used` para el detalle, porque antes de un lote no hay
+  medidores `pipemend.*`) (D407). `assertDocumented` y los demás métodos no cambian.
+- `docs/06` y `contracts/` sin cambios (D410): la Parte B de `06` lista `/actuator/health` porque la demo y la CI
+  dependen de su forma; `info` y `metrics` son los endpoints estándar que exige NFR-09 (`03`), documentarlos en Swagger
+  no cambia su comportamiento, y `contracts/` solo guarda la spec de `ai-service`.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, sin la descripción de `/actuator/info`: `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`.
+  - I2, `names` cambiado a `metricNames` en el ejemplo de `/actuator/metrics`: el mismo, por las claves frente a la
+    respuesta real.
+  - I3, `env` añadido a `management.endpoints.web.exposure.include` solo en la inyección: el mismo, por el conjunto
+    exacto de operaciones.
+- Suite limpia: 873 tests, 0 fallos (872 + 1); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Casilla 64 marcada (D411).
+- Aprobación del owner (2026-12-05): "Apruebo la rama docs/NFR-09-actuator-openapi (NFR-09, AC-18.3; casilla 64): en
+  OpenApiConfiguration, descripción y un ejemplo por respuesta con cuerpo para /actuator, /actuator/info,
+  /actuator/metrics y /actuator/metrics/{requiredMetricName} con el mismo mecanismo que /actuator/health, el 404 sin
+  cuerpo documentado solo con su descripción, sin quitar ni ocultar nada ni tocar management; un método nuevo en
+  OpenApiDocumentationTest con el conjunto exacto de operaciones de actuator, assertDocumented en las respuestas con
+  cuerpo, el 404 vacío comprobado por HTTP y las claves de los ejemplos frente a las respuestas reales, declarado en
+  Existing tests changed; docs/06 y contracts sin cambios; las inyecciones I1 a I3 con la suite completa
+  --rerun-tasks; la casilla 64 de docs/08 y la entrada en docs/CHANGELOG.md, con las decisiones D406 a D411."
+  Precisión del owner: si el `404` real trajera cuerpo, documentarlo con su ejemplo; trajo cuerpo vacío.
+- Decisiones:
+  - D406: el mismo mecanismo de `OpenApiCustomizer` para las cuatro operaciones. | Reversible: sí | Aprobado por: owner.
+  - D407: ejemplos con la forma real, comprobada por el test. | Reversible: sí | Aprobado por: owner.
+  - D408: el `404` sin cuerpo, solo con descripción. | Reversible: sí | Aprobado por: owner.
+  - D409: método nuevo con el conjunto exacto de operaciones de actuator. | Reversible: sí | Aprobado por: owner.
+  - D410: `docs/06` y `contracts/` sin cambios. | Reversible: sí | Aprobado por: owner.
+  - D411: casilla 64 con los tests de ambos servicios. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `OpenApiDocumentationTest` gana el método
+  `nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`; ningún método ni aserción existente cambia.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`.
+
+## Sprint 8 — Coherencia de /docs (2026-12-05)
+- Rama `docs/docs-coherence` (C6; casillas 65 y 66 de `08`), *time-box* de 1,5 h; usados ≈ 75 min (≈ 55 en la primera
+  pasada y ≈ 20 en la lectura de aserciones que pidió el owner). Solo cambia `/docs` (D414).
+- Método (D412, D418): primero `06` de forma mecánica, después los AC de `02`. La spec de `ai-service` es la de
+  `contracts/` (igual a la servida por AC-18.4); para el pipeline bastaron los controladores, los records de respuesta y
+  el listado de operaciones y códigos de `/v3/api-docs` sacado en C5 (ver la desviación de D418). Clasificación por
+  rastro de decisión (D413).
+- Revisado sin discrepancias (conteos):
+  - `06` Parte B: 10 rutas vigentes más `/actuator/health` frente a los 6 controladores (las 2 recortadas, marcadas);
+    los parámetros de consulta de las 4 rutas con filtros; los códigos HTTP de las 7 secciones B.1 a B.6 frente a la spec
+    (el `200` lo da el ejemplo y el `400` por UUID inválido, la regla general); 12 `code` de error, todos en el código;
+    los campos de los ejemplos de B.1 (202 y 409), B.3, B.4, B.5 y B.6 frente a `IngestionResponse`,
+    `ApiExceptionHandler`, `MetricsSummary`, `QuarantineDetail`, `QuarantineListItem`, `CorrectionResponse` y
+    `SampleResponse`; las cabeceras `Location` (202), `X-Request-Id`, `X-Batch-Id` y `Allow` (405).
+  - `06` Parte A: los 11 `code` de A.5, todos en `ai-service`; las cabeceras. Los cuerpos de A.1 los fijan los tests de
+    contrato existentes con las fixtures compartidas.
+  - `02`, los 81 AC Must (AC-20.3 incluido), con dos niveles de cotejo:
+    - Aserciones leídas (36): FR-06 (AC-06.1 a 06.7), FR-08 (AC-08.1 a 08.8), FR-09 (AC-09.1 a 09.5), FR-10 (AC-10.1
+      a 10.6), FR-11 (AC-11.1 a 11.3) y FR-14 (AC-14.1 a 14.4), más AC-04.1, AC-13.2 y AC-18.2. Las de los AC de FR-08
+      que nombran el AC solo en el docstring (`ai-service`) se leyeron en las funciones que lo citan.
+    - Solo por nombre del test frente al texto del AC (45): FR-01, FR-04 (salvo AC-04.1), FR-07, FR-12, FR-13 (salvo
+      AC-13.2), FR-15, FR-17, FR-18 (salvo AC-18.2), FR-19 y AC-20.3.
+    - Ninguna discrepancia en ninguno de los dos niveles más allá de las de la tabla.
+  - `02`: 8 motivos de cuarentena de §5 iguales al enum `QuarantineReason`; los AC Should de FR-03, FR-16 y FR-20 con test salvo AC-03.3 (abajo); FR-02, FR-05 (salvo
+    AC-05.1, el `REJECTED`), FR-21 y FR-22 sin tests porque están recortados y marcados.
+- Discrepancias (D415):
+
+  | # | Doc | Código o test | Evidencia | Tipo | Resolución |
+  |---|---|---|---|---|---|
+  | 1 | `02` AC-08.8: el tope diario aplica a `/v1/triage` y a `/v1/schema-drift/analyze` | `/v1/schema-drift/analyze` no existe | FR-05 recortado (owner, 2026-12-01); nota de `06` A.2; "Sprint 6 — Cierre", pendientes obsoletos | Doc desactualizado | Nota en AC-08.8 |
+  | 2 | `02` AC-19.2: produce `*.dirty.csv` y `*.labels.csv` | El generador escribe `dirty-{n}.csv` y `dirty-{n}.labels.csv`; las columnas coinciden | `10` §5; `test_ac_19_3_committed_dirty_1k_matches_the_generator` | Doc desactualizado | Nota en AC-19.2 |
+  | 3 | `06` B.2: el ejemplo muestra `schemaMapping` como `{ "strategy": "IDENTITY" }`, sin decir que está resumido | La respuesta lleva `mapping`, `strategy`, `ignoredHeaders` y `missingOptionalFields` | `05` §5; respuesta real de la corrida de B4 | Doc incompleto | Nota en B.2 que remite a `05` §5 |
+  | 4 | `03` l.116 (NFR-09): el indicador de IA informa `UNKNOWN` cuando la IA "no responde o no está ok" | Con un `200` de cuerpo vacío, `AiServiceHealthIndicator` lanza fuera de su `catch` en lugar de dar `UNKNOWN` | Nota del owner (2026-11-29); el código de `health()` | Código mal | Sin cambio aquí; resuelta en `fix/NFR-09-health-empty-body` (entrada "Sprint 8 — Health de ai-service con cuerpo vacío") |
+  | 5 | `02` AC-03.3: muestras mínimas (`clean-1k`, `dirty-1k`, `dirty-10k`, `drift-legacy-headers`, `raw-natural-2k`; `dirty-1k.json` recortado) | Las muestras existen y se sirven (listado de B.6 en C4 y C5), pero ningún test comprueba el conjunto: `SamplesEndpointTest` usa archivos sintéticos | `d300_theListingHasTheCsvSamplesByNameWithoutGroundTruth` | Falta test | Sin cambio aquí; resuelta en `test/FR-03-sample-set` (entrada "Sprint 8 — Conjunto de muestras") |
+
+- Casilla 65 **abierta** (D417): la revisión está completa, pero quedan abiertas la #4 (código) y la #5 (test).
+- Casilla 66 (D416), marcada:
+  - Recorrido de D1–D411 con las categorías de `09` §5.2. Candidatas revisadas, ninguna pide ADR: D1 `uv` (herramienta de
+    build, sin versión mayor de runtime); D37 (contenido inicial de `country-aliases.v1.yaml` al crearlo, no un cambio);
+    D150 (`MAP_TO_ENUM` con su propio umbral, sin cambiar defaults); D155, D156, D161 y D166 (interpretaciones de la
+    primera implementación de los verificadores, todas más estrictas, aprobadas en el Sprint 4); D223 (constantes del
+    circuito con su cita a NFR-07); D282 y D287 (documentación y comportamiento local del indicador); D22, D352, D375,
+    D383 a D385 (herramientas de CI); Resilience4j, springdoc y WireMock (bibliotecas, no infraestructura). Los cierres
+    de los Sprints 4, 5 y 6 ya decían "ninguna decisión pide ADR".
+  - Sin tablas, índices únicos ni CHECK nuevos tras el diseño: solo `V1__spring_batch_schema.sql` y
+    `V2__core_tables.sql`.
+  - (a) Allowlist: las 6 operaciones de `CorrectionCatalog` con los mismos campos que `02` §4 (`RENAME_COLUMN` fuera
+    del catálogo, FR-05 recortado); 6 verificadores, uno por operación; los 7 códigos de `VerificationCode` iguales a
+    los de AC-10.5, que incluyen los 4 de ADR-0008.
+  - (b) Umbrales y valores por defecto: los 13 de `04` §8 iguales en `.env.example` y en los valores por defecto del
+    código (`application.yml` y `ai-service/app/config.py`), entre ellos `AI_MIN_CONFIDENCE` 0.85,
+    `AI_ENUM_MIN_CONFIDENCE` 0.90, `AI_MAX_CALLS_PER_BATCH` 500, `PIPELINE_CHUNK_SIZE` 100 y `LLM_MAX_CALLS_PER_DAY`
+    2000.
+  - Ninguna diferencia sin ADR, así que nada que consultar como 🔴.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C6 docs/docs-coherence (casillas 65 y 66), con time-box de 1,5 h:
+  revisión de docs/06 frente a las specs reales y el código, y de docs/02 AC por AC frente a sus tests, registrada en una
+  tabla de discrepancias en docs/CHANGELOG.md con la clasificación por rastro de decisión; solo se corrigen docs/02 y
+  docs/06 cuando el doc está desactualizado, y lo que sea de código u otros documentos se lista con una rama propuesta;
+  la tabla de decisiones sin ADR según 09 §5.2, con cualquier ADR necesario como Proposed en una rama aparte; parar al
+  cumplir el time-box e informar; las casillas 65 y 66 de docs/08 solo si se cumplen; con las decisiones D412 a D418."
+  Precisiones del owner: la discrepancia de NFR-09 como "código mal" con su rama propuesta; la comparación mecánica de
+  allowlist, verificadores y umbrales en la casilla 66.
+- Decisiones:
+  - D412: orden de la revisión, primero `06` y después `02`. | Reversible: sí | Aprobado por: owner.
+  - D413: clasificación por rastro de decisión. | Reversible: sí | Aprobado por: owner.
+  - D414: solo se corrigen `02` y `06`; lo demás se lista. | Reversible: sí | Aprobado por: owner.
+  - D415: tabla de discrepancias con conteos de lo revisado. | Reversible: sí | Aprobado por: owner.
+  - D416: casilla 66 por recorrido de D-xxx y comparación mecánica. | Reversible: sí | Aprobado por: owner.
+  - D417: casilla 65 solo sin discrepancias de código abiertas. | Reversible: sí | Aprobado por: owner.
+  - D418: la spec real del pipeline sale de un stack aparte (`-p pipemend-docs`, puertos alternos, `down -v --rmi
+    local`), y la de `ai-service` de `contracts/`, que el test de AC-18.4 mantiene igual a la servida. | Reversible: sí
+    | Aprobado por: owner.
+    - Desviación: el build en frío del stack pasó de 10 min y se paró sin terminar (limpiado con `down -v --rmi local`
+      y la imagen suelta `pipemend-docs-ai-service` borrada); para la spec del pipeline se usó el listado de
+      operaciones y códigos de `/v3/api-docs` sacado en C5, más los controladores y los records de respuesta.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/02-requisitos-funcionales.md`, 🟠
+  `docs/06-contrato-api.md`, 🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Health de ai-service con cuerpo vacío (2026-12-05)
+- Rama `fix/NFR-09-health-empty-body` (NFR-09; discrepancia #4 de "Sprint 8 — Coherencia de /docs"). NFR-09 (`03`
+  l.116) pide `UNKNOWN` cuando la IA "no responde o no está `ok`" y nunca `DOWN`. Con un `200` de cuerpo vacío,
+  `AiServiceHealthIndicator` pasaba `null` a `readTree`, que lanzaba `IllegalArgumentException` fuera de su `catch`, y
+  `/actuator/health` fallaba.
+- Reproducido antes del arreglo (D422) con los tests nuevos en rojo:
+  - cuerpo vacío con y sin `Content-Type`: `java.lang.IllegalArgumentException: argument "content" is null`;
+  - solo espacios: `expected: {"reason"="ai-service did not answer /health"} but was: {"status"="unexpected answer"}`
+    (Jackson lo leía como `MissingNode`);
+  - no JSON, `[]`, `"ok"`, `42` y `null` ya daban `UNKNOWN` y pasaron también antes del arreglo.
+- Arreglo (D419): el cuerpo se lee como texto y, si es `null` o está en blanco, se devuelve el mismo `UNKNOWN` con
+  `reason: "ai-service did not answer /health"` que dan el error HTTP y el servicio inalcanzable (un `noAnswer()`
+  compartido). Sin `catch` nuevo ni más amplio. `ok` → `UP`, `degraded` y otros estados → `UNKNOWN`, sin respuesta →
+  `UNKNOWN`, nunca `DOWN`: sin cambios.
+- Cuerpos raros (D420): vacío y solo espacios → `reason` (el de solo espacios cambia de "unexpected answer" a
+  `reason`, declarado); no JSON → `reason`; JSON que no es objeto (`[]`, `"ok"`, `42`, `null`) → `status: "unexpected
+  answer"`, sin repetir el cuerpo. Los tres últimos casos no cambian y quedan fijados por tests.
+- `AiServiceHealthIndicatorTest`, métodos nuevos (D421): `nfr_09_anEmpty200IsUnknownLikeNoAnswer` (vacío con y sin
+  `Content-Type`, solo espacios), `nfr_09_aBodyThatIsNotJsonIsUnknown` y
+  `nfr_09_jsonThatIsNotAnObjectIsUnknownAndNotEchoed` (`[]`, `"ok"`, `42`, `null`). Los cinco `d287_…` sin tocar.
+- Inyección (D423), el arreglo revertido, suite completa con `--rerun-tasks`: fallan los tres casos de
+  `nfr_09_anEmpty200IsUnknownLikeNoAnswer` y ningún otro test.
+- Suite limpia: 881 tests, 0 fallos (873 + 8); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Documentación (D424): la fila #4 de "Sprint 8 — Coherencia de /docs" pasa a resuelta; el README deja de listar la
+  limitación del `/health` vacío; `03` no cambia. Queda cerrado el pendiente que venía de la nota del owner del
+  2026-11-29 ("Sprint 6 — Cierre" y "Sprint 7 — Cierre", pendientes vigentes), sin editar esas entradas. La casilla 65
+  sigue abierta por la discrepancia #5 (AC-03.3).
+- Aprobación del owner (2026-12-05): "Apruebo la rama fix/NFR-09-health-empty-body (NFR-09): en
+  AiServiceHealthIndicator, un 200 con cuerpo null o en blanco da UNKNOWN con la reason existente, mediante una
+  comprobación explícita y sin catch nuevo; reproducido antes con tests nfr_09_ en rojo; tests nuevos en
+  AiServiceHealthIndicatorTest para el cuerpo vacío (con y sin Content-Type, y solo espacios), el no JSON y el JSON que
+  no es objeto ([], "ok", 42, null), sin tocar los d287_, declarado en Existing tests changed; la inyección del arreglo
+  revertido con la suite completa --rerun-tasks; la fila #4 de C6 y una entrada nueva en docs/CHANGELOG.md y la
+  limitación quitada del README; docs/03 sin cambios; con las decisiones D419 a D424."
+- Decisiones:
+  - D419: comprobación explícita del cuerpo `null` o en blanco, sin `catch` nuevo. | Reversible: sí | Aprobado por:
+    owner.
+  - D420: el blanco como vacío; no JSON y JSON que no es objeto, como hoy, fijados por tests. | Reversible: sí |
+    Aprobado por: owner.
+  - D421: métodos `nfr_09_…` nuevos sin tocar los `d287_…`. | Reversible: sí | Aprobado por: owner.
+  - D422: primero el test en rojo. | Reversible: sí | Aprobado por: owner.
+  - D423: inyección del arreglo revertido. | Reversible: sí | Aprobado por: owner.
+  - D424: fila #4 de C6, entrada nueva y README; `03` sin cambios. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `AiServiceHealthIndicatorTest` gana tres métodos `nfr_09_…`; los `d287_…` no cambian.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Conjunto de muestras (2026-12-05)
+- Rama `test/FR-03-sample-set` (AC-03.3; discrepancia #5 de "Sprint 8 — Coherencia de /docs"). Nuevo
+  `SampleSetTest`, con el `SampleCatalog` real (la clase que lista el endpoint) sobre `../data/samples`, el mismo origen
+  que copia la imagen; sin Spring ni mocks (D425):
+  - `ac_03_3_theCatalogListsExactlyTheCurrentMinimumSamples`: el listado es exactamente `clean-1k.csv`,
+    `dirty-10k.csv`, `dirty-1k.csv`, `drift-legacy-headers.csv` y `raw-natural-2k.csv`, y `dirty-1k.json` no existe,
+    por el recorte de FR-02 (nota del owner del 2026-12-01 en `02`, que no necesita otra) (D426).
+  - `ac_03_3_dirty1kHasItsGroundTruthAndRawNatural2kHasNone`: `dirty-1k.labels.csv` existe y no está vacío;
+    `raw-natural-2k.labels.csv` no existe. `dirty-10k.labels.csv` no se comprueba: AC-03.3 no lo pide (D427).
+- Inyecciones (D428), con la constante del directorio apuntada a una copia de `data/samples` en el scratchpad, suite
+  completa con `--rerun-tasks`; `data/samples` sin tocar y las copias borradas al terminar; todos los tests que fallan:
+  - I1, a la copia le falta `raw-natural-2k.csv`: `SampleSetTest.ac_03_3_theCatalogListsExactlyTheCurrentMinimumSamples`.
+  - I2, la copia tiene un `extra.csv`: el mismo.
+  - I3, a la copia le falta `dirty-1k.labels.csv`: `SampleSetTest.ac_03_3_dirty1kHasItsGroundTruthAndRawNatural2kHasNone`.
+  - I4, la copia tiene un `raw-natural-2k.labels.csv`: el mismo.
+- Suite limpia: 883 tests, 0 fallos (881 + 2); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Documentación (D429): la fila #5 de "Sprint 8 — Coherencia de /docs" pasa a resuelta; la casilla 65 de `08` se marca
+  con la revisión de C6 tal como fue (`06` mecánico; `02` en dos niveles, 36 AC Must con aserciones leídas y 45 por
+  nombre del test; las discrepancias #4 y #5 resueltas en sus ramas).
+- Aprobación del owner (2026-12-05): "Apruebo la rama test/FR-03-sample-set (AC-03.3; casilla 65): SampleSetTest con el
+  SampleCatalog real sobre ../data/samples, sin Spring ni mocks, exigiendo el conjunto exacto de las 5 muestras
+  vigentes, la ausencia de dirty-1k.json por el recorte de FR-02, dirty-1k.labels.csv presente y no vacío y
+  raw-natural-2k sin labels; sin tocar data/samples, docs/02, código de producción ni tests existentes; las inyecciones
+  I1 a I4 con la constante del directorio apuntada a una copia en el scratchpad y la suite completa --rerun-tasks; la
+  fila #5 de C6, la casilla 65 de docs/08 y la entrada nueva en docs/CHANGELOG.md, con las decisiones D425 a D429."
+  Precisión del owner: la evidencia de la casilla 65 describe la revisión de C6 tal como fue, sin decir que todo se
+  leyó a nivel de aserción.
+- Decisiones:
+  - D425: `SampleCatalog` real sobre `data/samples`, sin Spring ni mocks. | Reversible: sí | Aprobado por: owner.
+  - D426: conjunto exacto de las 5 muestras y ausencia de `dirty-1k.json` por el recorte de FR-02. | Reversible: sí |
+    Aprobado por: owner.
+  - D427: ground truth de `dirty-1k` presente y ninguno para `raw-natural-2k`. | Reversible: sí | Aprobado por: owner.
+  - D428: inyecciones sobre copias en el scratchpad. | Reversible: sí | Aprobado por: owner.
+  - D429: fila #5 resuelta, casilla 65 y entrada nueva. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`.

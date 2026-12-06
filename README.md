@@ -1,13 +1,34 @@
 # PipeMend
 
-**AI-Assisted Self-Healing ETL Pipeline** — an ETL pipeline that, when a record fails validation,
-asks an LLM to **explain the error and propose** a fix, and then lets **deterministic code decide**
-whether that fix is applied. Anything that is not safe to fix goes to quarantine with a human-readable
-diagnosis, not a stack trace.
+**AI-Assisted Self-Healing ETL Pipeline.** When a record fails validation, PipeMend asks an LLM to explain the
+error and propose a fix; deterministic code decides whether the fix is applied, and anything unsafe goes to
+quarantine with a human-readable diagnosis. **The AI proposes, the pipeline decides**, and it never invents data.
 
-> **The AI proposes, the pipeline decides.** PipeMend never invents data: a missing or implausible value
-> is never filled in automatically. Every fix goes through an allowlist-based policy, a deterministic
-> verifier that **recomputes** the value and rejects ambiguity, and a full revalidation.
+Every fix goes through an allowlist-based policy, a verifier that **recomputes** the value and rejects ambiguity, and
+a full revalidation. A missing or implausible value is never filled in automatically.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    IN["CSV upload or packaged sample"] --> API["pipeline-service REST API"]
+    API --> JOB["Spring Batch job, chunks of 100"]
+    JOB --> V{"Valid against sales_transaction v1?"}
+    V -- yes --> LOAD[("sales_transaction")]
+    V -- no --> AI["ai-service POST /v1/triage"]
+    AI <--> LLM["LLM provider: mock, openai_compatible or anthropic"]
+    AI -- proposal --> P{"Correction policy: allowlisted operation and field?"}
+    P -- no --> Q[("quarantine_record with the AI diagnosis")]
+    P -- yes --> VER{"Verifier recomputes the value, unambiguous?"}
+    VER -- no --> Q
+    VER -- yes --> RV{"Full revalidation passes?"}
+    RV -- no --> Q
+    RV -- yes --> LOAD
+```
+
+Both tables live in PostgreSQL, and every chunk is one transaction: each row ends in exactly one of them. Only
+`pipeline-service` touches the database; `ai-service` is stateless apart from an in-memory cache and a daily call
+counter. The full design is in [docs/04](docs/04-arquitectura.md) (in Spanish).
 
 ## Stack
 
@@ -21,7 +42,7 @@ diagnosis, not a stack trace.
 
 Versions are pinned in [ADR-0006](docs/adr/0006-versiones-y-build.md).
 
-## Getting started
+## Quickstart
 
 ```bash
 cp .env.example .env
@@ -37,6 +58,148 @@ docker compose up --build
 No API key is required: the default provider is `mock`, which is deterministic and makes no outbound calls.
 `docker compose down -v` resets the system to a clean state.
 
+## Five-minute demo
+
+With the stack up, in another terminal:
+
+```bash
+scripts/demo.sh
+```
+
+It runs the packaged samples `clean-1k.csv` and `dirty-1k.csv` through the public API, waits for both batches, and
+prints their counts, the count invariant, the metrics of the dirty batch and a few corrections and quarantined
+records. Running it again reuses the batches of the first run.
+
+- Needs bash 3.2 or later, `curl` and `jq`.
+- `PIPEMEND_API_URL` and `PIPEMEND_AI_URL` point it at other ports (defaults `http://localhost:8080` and
+  `http://localhost:8000`); `DEMO_TIMEOUT_SECONDS` is the wait per batch (default 180).
+- It stops before any call when ai-service runs a provider other than `mock`, unless you pass
+  `--allow-real-provider`. Exit codes are listed at the top of the script.
+
+### Sample output
+
+A run with the default `mock` provider on 2026-12-05, on alternate ports 18080 and 18000; batch ids and durations
+vary between runs.
+
+```text
+== Health
+pipeline-service UP; ai-service provider: mock
+== Samples
+available: clean-1k.csv, dirty-10k.csv, dirty-1k.csv, drift-legacy-headers.csv, raw-natural-2k.csv
+== clean-1k.csv (batch a4ed3049-3088-4244-b0cc-4ef38f2b40a7)
+read 1000: 1000 direct, 0 auto-corrected, 0 quarantined
+duration: 353 ms
+== dirty-1k.csv (batch d2c99b3d-a235-4d29-a72a-830c7ec8e715)
+read 1000: 950 direct, 30 auto-corrected, 20 quarantined
+duration: 618 ms
+== Metrics of dirty-1k.csv
+AI requests: 44 without cache, 6 cache hits, 0 LLM calls
+corrections by operation: TRIM 3, NORMALIZE_CASE 3, PARSE_DATE 9, PARSE_NUMBER 12, MAP_TO_ENUM 6, NULLIFY_TOKEN 3
+quarantine by reason: AI_REVIEW_REQUIRED 20
+== Some corrections
+row 41 customer_id: NULLIFY_TOKEN "None" -> null
+row 126 invoice_date: PARSE_DATE "2010-03-31T17:28:00" -> "2010-03-31 17:28:00"
+row 162 country: MAP_TO_ENUM "IT" -> "Italy"
+== Some quarantined records
+row 95: AI_REVIEW_REQUIRED, severity HIGH
+  Violaciones analizadas: 1. Corregibles: 0. Para revisión humana: 1.
+row 117: AI_REVIEW_REQUIRED, severity HIGH
+  Violaciones analizadas: 1. Corregibles: 0. Para revisión humana: 1.
+== Explore
+Pipeline API: http://localhost:18080/swagger-ui.html
+AI service:   http://localhost:18000/docs
+```
+
+## Evaluation results
+
+Each report compares a batch of `dirty-1k.csv` with its ground-truth labels and is regenerated byte for byte from
+the `.json` next to it by a test, so its numbers are never edited by hand.
+
+- [mock provider on dirty-1k](reports/eval-2026-12-04-mock-mock-rules-v1.md): the deterministic `mock` provider, the
+  baseline that CI also checks (AC-20.3). It says nothing about the quality of an LLM.
+- [anthropic / claude-haiku-5-5 on dirty-1k](reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md): one run against
+  a real LLM, with its errors, AI usage and estimated cost.
+
+Performance (NFR-10, one laptop run, [details](docs/CHANGELOG.md)): 10k clean rows in 2.5 s, 10k rows with 5 % dirty
+(`mock`) in 7.3 s, 100k clean rows in 18.4 s, and 1000 rows with 5 % dirty against a real LLM (`claude-haiku-5-5`)
+in 150 s; heap peak about 112 MiB under `-Xmx512m`.
+
+## Key decisions
+
+| ADR | Decision |
+|---|---|
+| [0001](docs/adr/0001-etl-sobre-elt.md) | ETL, not ELT: records are validated and corrected before they are loaded |
+| [0002](docs/adr/0002-dos-servicios-http-sincrono.md) | Two services with a synchronous HTTP contract between them |
+| [0003](docs/adr/0003-ia-propone-pipeline-dispone.md) | The AI proposes, the pipeline decides: a deterministic policy has the last word |
+| [0004](docs/adr/0004-abstraccion-proveedor-llm.md) | One provider abstraction; the LLM is chosen with an environment variable |
+| [0005](docs/adr/0005-postgres-jdbc-flyway.md) | PostgreSQL with Spring JDBC and Flyway, no JPA |
+| [0006](docs/adr/0006-versiones-y-build.md) | Pinned runtime versions and build tooling |
+| [0007](docs/adr/0007-idempotencia.md) | Idempotent ingestion by file checksum |
+| [0008](docs/adr/0008-verificadores-anti-alucinacion.md) | Verifiers that recompute every proposed value and reject ambiguity |
+| [0009](docs/adr/0009-reenvio-rejected-y-reconciliacion.md) | Resubmitting rejected files and reconciling interrupted batches at startup |
+
+## How to switch LLM provider
+
+The provider is startup configuration in `.env`; restart the stack after changing it.
+
+| Provider | Settings | Verified |
+|---|---|---|
+| `mock` (default) | `LLM_PROVIDER=mock` | Every CI run and the [mock report](reports/eval-2026-12-04-mock-mock-rules-v1.md) |
+| `openai_compatible` | `LLM_PROVIDER=openai_compatible`, `LLM_BASE_URL` (an OpenAI-compatible endpoint, for example a local Ollama server), `LLM_MODEL`, and `LLM_API_KEY` if the endpoint needs one | A manual run with Ollama on CPU in Sprint 5: the batch completed, and the slow calls degraded safely to quarantine with `AI_UNAVAILABLE` |
+| `anthropic` | `LLM_PROVIDER=anthropic`, `LLM_MODEL` (for example `claude-haiku-5-5`), `LLM_API_KEY`, and `LLM_MAX_OUTPUT_TOKENS=2048` | The [claude-haiku-5-5 report](reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md) |
+
+> **Set a spending limit in your provider's console before you use a real API key.** PipeMend also caps the calls:
+> `AI_MAX_CALLS_PER_BATCH` (default 500) and `LLM_MAX_CALLS_PER_DAY` (default 2000). `scripts/demo.sh` refuses to
+> run against a real provider unless you pass `--allow-real-provider`.
+
+`GET http://localhost:8000/v1/info` shows the provider and model in use. Never commit `.env`.
+
+## Known limitations and scope
+
+- No authentication or authorization: run it locally only.
+- Field redaction before the AI call cannot apply to `MALFORMED_ROW` records, which cannot be split into fields; with
+  `AI_SEND_FULL_RECORD=true` the raw line is sent, truncated to 2,000 characters.
+- A `FAILED` batch cannot be resubmitted (the restart endpoint was cut): reprocessing it needs `docker compose down -v`.
+- `MAP_TO_ENUM` only corrects country aliases listed in
+  [country-aliases.v1.yaml](pipeline-service/src/main/resources/schemas/country-aliases.v1.yaml).
+- The LLM's confidence is not calibrated; it is never accepted as proof that a fix is right.
+- ai-service's Swagger UI at `/docs` loads its scripts from a CDN (`swagger-ui-dist@5` on jsdelivr), so it does not
+  render without internet; `/openapi.json` is always served.
+- `scripts/demo.sh` needs bash 3.2 or later, `curl` and `jq`.
+- Results with a real LLM vary between runs: `NULLIFY_TOKEN` corrections were 3 in one run and 0 in another on the
+  same file. Run-to-run variability (NFR-13) has not been measured.
+- The performance numbers come from a single laptop run; portability (NFR-18) has only been checked on Linux amd64.
+- A file whose headers differ from the schema ends `REJECTED` with `SCHEMA_DRIFT_UNRESOLVED`, because schema drift
+  handling was cut.
+
+Scope of the requirements that were not Must ([docs/02](docs/02-requisitos-funcionales.md),
+[docs/03](docs/03-requisitos-no-funcionales.md)):
+
+| Requirement | Priority | Status |
+|---|---|---|
+| FR-02 JSON upload | Should | Cut on 2026-12-01 at the scope cut line of the plan; `.json` answers `415` |
+| FR-03 Packaged samples | Should | Implemented |
+| FR-05 Schema drift with AI-assisted mapping | Should | Cut on 2026-12-01 at the end-of-Sprint-6 checkpoint; its design stays in docs/02 |
+| FR-16 Quarantine and corrections queries | Should | Implemented |
+| FR-20 Triage quality evaluation | Should (AC-20.3 Must) | Implemented |
+| FR-21 Restart a failed batch | Could | Endpoint cut on 2026-11-12 at the end-of-Sprint-2 checkpoint; the job itself restarts without duplicates |
+| FR-22 Mark a quarantined record resolved | Could | Cut on 2026-11-12 at the same checkpoint |
+| NFR-10 Performance | Should | Measured, all targets met (above) |
+| NFR-13 Determinism | Should | Not measured across runs |
+| NFR-15 Redaction of what is sent to the LLM | Should | Implemented |
+| NFR-18 Portability | Should | Not verified beyond Linux amd64 |
+
+## Roadmap (phase 2)
+
+- Schema drift detection with AI-assisted mapping (FR-05) and JSON upload (FR-02), whose designs stay in docs/02.
+- The restart endpoint for failed batches (FR-21) and marking quarantined records as resolved (FR-22).
+- A new prompt version for the `NULLIFY_TOKEN` cases the real LLM sent to quarantine.
+- Serving ai-service's Swagger UI assets locally.
+- Authentication (an API key or an OAuth2 resource server), a visual dashboard, automatic reprocessing of the
+  quarantine and deduplication between rows.
+- An analytical layer (ELT, dbt) on top of the clean table.
+- An optional observability profile in Compose (Prometheus, Grafana).
+
 ## Running the tests
 
 ```bash
@@ -46,7 +209,8 @@ cd pipeline-service && ./gradlew test
 
 The pipeline tests need Docker. The AC-20.3 evaluation test runs the whole pipeline against the real
 `ai-service` with the `mock` provider on `dirty-1k`, so it needs that image and fails if it is missing;
-rebuild it after changing `ai-service`. The commands for `ai-service` and `tools` are in [AGENTS.md](AGENTS.md).
+rebuild it after changing `ai-service`. The commands for `ai-service`, `tools` and the coverage thresholds that CI
+enforces are in [AGENTS.md](AGENTS.md).
 
 ## Documentation
 
@@ -59,14 +223,7 @@ Contributors — human or AI agent — should read [AGENTS.md](AGENTS.md) and
 
 ## Status
 
-**Sprint 7 of 8 completed (v0.7: evaluation script and reports, per-job log correlation and NFR-10 measurements; JSON input and schema drift were cut, see [docs/02](docs/02-requisitos-funcionales.md))** ([plan](docs/07-plan-de-sprints.md)).
-Performance (NFR-10, one laptop run, [details](docs/CHANGELOG.md)): 10k clean rows in 2.5 s, 10k rows with 5 % dirty
-(`mock`) in 7.3 s, 100k clean rows in 18.4 s, and 1000 rows with 5 % dirty against a real LLM (`claude-haiku-5-5`)
-in 150 s; heap peak about 112 MiB under `-Xmx512m`.
-The full README (architecture diagram, 5-minute demo, evaluation results against ground truth,
-known limitations and roadmap) is a Sprint 8 deliverable.
-Evaluation reports: [mock provider on dirty-1k](reports/eval-2026-12-04-mock-mock-rules-v1.md),
-[anthropic / claude-haiku-5-5 on dirty-1k](reports/eval-2026-12-04-anthropic-claude-haiku-5-5.md).
+**Sprint 8 of 8 in progress** ([plan](docs/07-plan-de-sprints.md)): `v1.0` is declared after the final acceptance run.
 
 ## Dataset and license
 

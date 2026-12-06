@@ -180,6 +180,26 @@ Camino crítico: **1 → 2 → 3 → 4**. Al terminar el Sprint 4 existe el **n�
 
 **Entregables:** `v1.0`.
 
+<!-- owner, 2026-12-04 -->
+**Plan ajustado tras el punto de control del inicio del Sprint 8** (solo Must + README; el GIF queda fuera y FR-22 ya estaba recortado). La verificación de contrato (AC-18.4) ya corre en `pytest` de `ai-service` (`test_contract_export.py`). Estimación con +25 % salvo los *time-boxes*:
+
+| Rama | Tarea | Casillas de `08` | h (+25 %) |
+|---|---|---|---|
+| C0 `docs/sprint-8-must-review` | Revisión de los Must (AC y NFR con su test o hueco), cobertura y `gitleaks` medidos en local, este plan. *Time-box* | 35 (diagnóstico) | 1,25 |
+| C1 `test/NFR-06-clean-1k-invariant` | `clean-1k` en `SampleInvariantTest` con sus `count(*)` independientes (NFR-06, AC-11.3) | 42 | 1 |
+| C1b `test/FR-06-validator-purity` | AC-06.4: el `Validator` solo depende de `SchemaDefinition` y `Clock`, mismo resultado con el mismo `Clock`, y la revalidación usa el mismo componente; sin dependencias nuevas | 35 (hueco de C0) | 0,5 |
+| C1c `test/FR-13-chunk-batch-write` | AC-13.2: chunk de 100 y escritura por lotes JDBC; sin dependencias nuevas | 35 (hueco de C0) | 0,5 |
+| C1d `test/FR-18-ai-swagger-ui` | AC-18.2: `/docs` de `ai-service` responde con Swagger UI; sin dependencias nuevas | 35 (hueco de C0) | 0,5 |
+| C2 `ci/NFR-16-coverage` | JaCoCo y `pytest-cov` con los umbrales de la casilla 57 en la CI, solo si ya se cumplen (medidos en C0). *Time-box* | 57 | 1,5 |
+| C3 `ci/sprint-8-ci` | Build de las imágenes de compose y `gitleaks` sobre todo el historial en la CI | 58, 59 | 1,25 |
+| C4 `feat/demo-script` | `scripts/demo.sh` (sube muestras, espera, imprime métricas y ejemplos) | 63 (demo) | 1,25 |
+| C5 `docs/readme-v1` | README completo y revisión de ambos Swagger; la casilla 67 se apoya en la corrida de B4, sin corridas de pago | 36, 63, 64, 67, 68 | 3 |
+| C6 `docs/docs-coherence` | Revisión punto por punto de `02` y `06` frente al código, y ADR faltantes. *Time-box* | 65, 66 | 1,5 |
+| C7 `docs/sprint-8-close` | Recorrido de la DoD y guion de §3.5 de `08` desde un clon limpio, ejecutado por el owner; `scripts/evaluate.py` se lanza con `--out` a un directorio temporal para no escribir en `reports/`. Tag `v1.0` por el owner | 37, 38, 53, 56 y guion | 1,5 |
+| **Total** | | | **≈ 13,75** |
+
+Ninguna corrida con un LLM de pago en el Sprint 8; si hiciera falta, se plantea aparte con su estimación de costo.
+
 ## 4. Línea de recorte (si hay atraso)
 
 Se recorta en este orden, **sin** tocar los Must:
@@ -203,7 +223,7 @@ Se lleva un registro simple de horas reales por sprint en `docs/CHANGELOG.md`.
 | Fin del Sprint 2 | Horas acumuladas S1+S2 > 26 h, o `v0.2` sin etiquetar | Recortar ya FR-22 y el endpoint de FR-21 (se conserva el test de idempotencia). Anotar en CHANGELOG |
 | Fin del Sprint 4 (**crítico**) | `v0.4` sin etiquetar | La semana 5 se dedica a terminar el Sprint 4. Se recortan `AnthropicProvider` y FR-02; el Sprint 5 queda solo con `openai_compatible` |
 | Fin del Sprint 6 | `v0.6` sin etiquetar, o horas acumuladas > 60 h | FR-05 se recorta (queda el diseño documentado en `02` y `06` como "siguiente paso"); el Sprint 7 se dedica a evaluación y robustez. **Aplicado** (owner, 2026-12-01; ≈ 100 h acumuladas) |
-| Inicio del Sprint 8 | Cualquier Must pendiente | El Sprint 8 se dedica solo a Must + README; GIF y FR-22 fuera |
+| Inicio del Sprint 8 | Cualquier Must pendiente | El Sprint 8 se dedica solo a Must + README; GIF y FR-22 fuera. **Aplicado** (owner, 2026-12-04; NFR-06, casilla 42 de `08`, pendiente) |
 
 **Regla para agentes de IA:** un agente **no** aplica recortes por su cuenta; si detecta que una tarea no cabe, lo informa con la estimación y el punto de control que aplicaría (`09` §4).
 

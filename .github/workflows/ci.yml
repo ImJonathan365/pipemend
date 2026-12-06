@@ -49,6 +49,10 @@ jobs:
       - name: Test
         run: ./gradlew test
 
+      # NFR-16 thresholds, from the execution data of the Test step: the tests are not run again.
+      - name: Coverage (JaCoCo)
+        run: ./gradlew jacocoTestCoverageVerification
+
       # Catches a service that compiles and tests green but cannot be packaged.
       - name: Build jar
         run: ./gradlew bootJar
@@ -87,8 +91,13 @@ jobs:
       - name: Types (mypy)
         run: uv run mypy app
 
+      # NFR-16: at least 70 % of the lines of app.
       - name: Test
-        run: uv run pytest
+        run: uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=70
+
+      # The rule post-processor holds the hard rules of docs/02, so it is held to 90 % on its own.
+      - name: Coverage of rules.py
+        run: uv run coverage report --include=app/domain/rules.py --fail-under=90
 
   tools:
     name: tools (Python 3.14)
@@ -122,3 +131,32 @@ jobs:
       # Includes the check that the committed dirty-1k files match the generator (docs/09 §2.3).
       - name: Test
         run: uv run pytest
+
+  compose-images:
+    name: compose images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # NFR-01: both images build from a clean checkout. Nothing is started, and no .env is read.
+      - name: Build the compose images
+        run: docker compose --env-file .env.example build
+
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, not only the last commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # NFR-14: official binary pinned by checksum, outside the checkout; --redact so a finding is
+      # never printed in clear.
+      - name: Secrets in history (gitleaks)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 .

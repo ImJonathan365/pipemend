@@ -25,9 +25,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * NFR-06 for the packaged samples that no other test runs through the job (docs/08 line 42): the real job with the
- * mock ai-service, then the batch counters against counts of the tables written here, never the ones the job uses.
- * No label is read; only counts are compared. Same configuration as Ac203MockEvaluationTest, so the context is shared.
+ * NFR-06 and AC-11.3 for the packaged samples (docs/08 line 42; dirty-1k is Ac203MockEvaluationTest's): the real job
+ * with the mock ai-service, then the batch counters against counts of the tables written here, never the ones the job
+ * uses. No label is read; only counts are compared. Same configuration as Ac203MockEvaluationTest, so the context is
+ * shared.
  */
 @SpringBootTest
 @Import({PostgresTestConfiguration.class, AiServiceContainer.class})
@@ -52,7 +53,7 @@ class SampleInvariantTest {
 
     // The row counts are those of docs/10 section 2 for each sample.
     @ParameterizedTest
-    @CsvSource({"dirty-10k.csv, 10000", "raw-natural-2k.csv, 2000"})
+    @CsvSource({"clean-1k.csv, 1000", "dirty-10k.csv, 10000", "raw-natural-2k.csv, 2000"})
     void nfr_06_aPackagedSampleEndsCompletedWithCountersThatMatchItsTables(String sample, int rows) throws Exception {
         UUID batchId = receive(sample, Files.readAllBytes(SAMPLES.resolve(sample)));
 

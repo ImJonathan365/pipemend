@@ -14,6 +14,9 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
 import tools.jackson.databind.json.JsonMapper;
@@ -89,5 +92,37 @@ class AiServiceHealthIndicatorTest {
 
         assertThat(health.getStatus()).isEqualTo(Status.UNKNOWN);
         assertThat(health.getDetails()).isEqualTo(Map.of("reason", "ai-service did not answer /health"));
+    }
+
+    // NFR-09: an empty answer is no answer, with or without a content type; spaces count as empty.
+    @ParameterizedTest(name = "body \"{0}\", Content-Type {1}")
+    @CsvSource(value = {"'', true", "'', false", "'   ', true"})
+    void nfr_09_anEmpty200IsUnknownLikeNoAnswer(String body, boolean withContentType) {
+        SERVER.resetAll();
+        var response = aResponse().withStatus(200).withBody(body);
+        SERVER.stubFor(get(urlEqualTo("/health"))
+                .willReturn(withContentType ? response.withHeader("Content-Type", "application/json") : response));
+
+        Health health = indicator(URI.create(SERVER.baseUrl())).health();
+
+        assertThat(health.getStatus()).isEqualTo(Status.UNKNOWN);
+        assertThat(health.getDetails()).isEqualTo(Map.of("reason", "ai-service did not answer /health"));
+    }
+
+    @Test
+    void nfr_09_aBodyThatIsNotJsonIsUnknown() {
+        Health health = health(200, "not json");
+
+        assertThat(health.getStatus()).isEqualTo(Status.UNKNOWN);
+        assertThat(health.getDetails()).isEqualTo(Map.of("reason", "ai-service did not answer /health"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "\"ok\"", "42", "null"})
+    void nfr_09_jsonThatIsNotAnObjectIsUnknownAndNotEchoed(String body) {
+        Health health = health(200, body);
+
+        assertThat(health.getStatus()).isEqualTo(Status.UNKNOWN);
+        assertThat(health.getDetails()).isEqualTo(Map.of("status", "unexpected answer"));
     }
 }

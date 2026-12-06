@@ -33,13 +33,13 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 ### 3.1 Funcional
 
 - [ ] Todos los FR **Must** implementados y sus AC cubiertos por tests.
-- [ ] FR **Should** implementados o documentados como recortados en el README (sección "Limitaciones y siguientes pasos"), con su motivo.
+- [x] FR **Should** implementados o documentados como recortados en el README (sección "Limitaciones y siguientes pasos"), con su motivo. README, "Known limitations and scope": tabla de FR Should y Could y de NFR Should con su estado y motivo. <!-- owner, 2026-12-05 -->
 - [ ] Muestras de FR-03 disponibles y funcionando (las que no se hayan recortado).
 - [ ] Con el servicio de IA apagado, un lote con registros sucios termina `COMPLETED` y los inválidos quedan en cuarentena con `AI_UNAVAILABLE` (verificado por test).
 
 ### 3.2 Calidad de datos y de IA
 
-- [ ] Invariante `read = direct + autoCorrected + quarantined` verificado por test para cada muestra.
+- [x] Invariante `read = direct + autoCorrected + quarantined` verificado por test para cada muestra. Tests: `SampleInvariantTest.nfr_06_aPackagedSampleEndsCompletedWithCountersThatMatchItsTables` (`clean-1k`, `dirty-10k`, `raw-natural-2k`), `Ac203MockEvaluationTest.ac_20_3_everyRowOfDirty1kEndsWithItsLabelledOutcomeAndEveryCorrectionMatchesItsCleanValue` (`dirty-1k`). `drift-legacy-headers` no aplica: su lote termina `REJECTED` y `finalizeStep` no se ejecuta. <!-- owner, 2026-12-05 -->
 - [x] Ninguna fila aparece en `sales_transaction` y `quarantine_record` a la vez (test). Tests: `Ac203MockEvaluationTest.ac_20_3_everyRowOfDirty1kEndsWithItsLabelledOutcomeAndEveryCorrectionMatchesItsCleanValue`, `ProcessedRecordWriterTest.eachOutcomeReachesOnlyItsOwnTable`.
 - [x] Reenviar el mismo archivo → `409`; reenviar un archivo `REJECTED` → lote nuevo; reinicio tras falla → sin duplicados; lote zombi reconciliado a `FAILED`/`INTERRUPTED` al arrancar (tests). Tests: `IngestionEndpointTest.ac_04_2_aDuplicateOfAnActiveBatchIsAConflictThatCreatesNothing`, `IngestionEndpointTest.ac_04_3b_aFileWhoseOnlyBatchWasRejectedIsAcceptedAsANewBatch`, `IngestionJobTest.ac_04_4_aRestartAfterAFailedChunkResumesWithoutDuplicates`, `StartupReconciliationTest.ac_04_6_aRestartReconcilesTheBatchesAStoppedProcessLeftBehind`. <!-- rev: R-12 -->
 - [x] Test que verifica que la metadata de Spring Batch se persiste en PostgreSQL (`BATCH_JOB_EXECUTION` con filas tras un job). Test: `IngestionJobTest.ac_13_1_cleanSampleLoadsEveryRowDirectAndPersistsTheBatchMetadata`. <!-- rev: R-16 -->
@@ -54,18 +54,18 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 - [x] Objetivos de NFR-10 medidos; resultados reales en el README (aunque no se alcancen todos, se documentan). Medición: `CHANGELOG.md`, "Sprint 7 — Performance" (2026-12-04); los 7 escenarios se cumplen, con 150 s para 1000 filas con LLM real. <!-- owner, 2026-12-04 -->
 - [x] Logs JSON con `batchId` y `requestId` correlacionables entre ambos servicios. Test: `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId` (el `requestId` de una llamada fallida en el log del pipeline es el de `X-Request-Id` y `ai_call_log`). Smoke con mock (`CHANGELOG.md`, "Sprint 7 — Cierre"): cada `request_id` de `ai_call_log` muestreado sale en la línea `http_request` de `ai-service` con el `batchId` del lote, que llevan también las líneas del job en el pipeline. Con mock la llamada no registra WARN ni ERROR, así que el pipeline no escribe el `requestId` en ese caso. <!-- owner, 2026-12-04 -->
 - [ ] `/actuator/health`, `/health`, `/v1/info` operativos.
-- [ ] Cobertura ≥ 70 % global por servicio; ≥ 90 % en validación, política y verificadores.
-- [ ] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente).
+- [x] Cobertura ≥ 70 % global por servicio; ≥ 90 % en validación, política y verificadores. Exigida en la CI (NFR-16, que suma el transformador): `jacocoTestCoverageVerification` en `pipeline-service` (global 98,2 %; `validation`, `policy`, `verifiers` y `transform` ≥ 97,4 %) y `pytest --cov-fail-under=70` más `rules.py` ≥ 90 % en `ai-service` (99,6 % y 100 %). <!-- owner, 2026-12-05 -->
+- [x] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente). `gitleaks` v8.30.1 en modo git con `--redact`: 0 hallazgos en local (C0 y C3, 168 commits sin merge) y job `secrets` de la CI sobre todo el historial (`fetch-depth: 0`). <!-- owner, 2026-12-05 -->
 - [ ] CI verde en la rama principal.
 
 ### 3.4 Documentación y presentación
 
-- [ ] README raíz con: pitch de 3 líneas, diagrama, stack, quickstart, demo de 5 minutos (comandos `curl` o `scripts/demo.sh`), capturas/GIF, resultados de evaluación, decisiones clave (enlaces a ADRs), limitaciones conocidas, roadmap (fase 2).
-- [ ] Swagger de ambos servicios con descripciones y ejemplos.
-- [ ] `/docs` coherente con el código (revisión final punto por punto de `02` y `06`).
-- [ ] ADRs de todas las decisiones tomadas durante el desarrollo.
-- [ ] Sección "Cómo cambiar de proveedor LLM" verificada con al menos dos proveedores (`mock` + uno real), incluida la advertencia de configurar un límite de gasto en el proveedor.
-- [ ] README con sección "Limitaciones conocidas" que incluya al menos: sin autenticación; la redacción no aplica a `MALFORMED_ROW`; un lote `FAILED` sin FR-21 solo se reprocesa con `down -v`; `MAP_TO_ENUM` solo auto-corrige alias presentes en `country-aliases.v1.yaml`; la confianza del LLM no está calibrada. <!-- rev: R-23, R-12, R-06 -->
+- [x] README raíz con: pitch de 3 líneas, diagrama, stack, quickstart, demo de 5 minutos (comandos `curl` o `scripts/demo.sh`), capturas/GIF, resultados de evaluación, decisiones clave (enlaces a ADRs), limitaciones conocidas, roadmap (fase 2). Sin GIF por el punto de control del inicio del Sprint 8 (D350): la captura es la salida de texto de una corrida real de `scripts/demo.sh`. <!-- owner, 2026-12-05 -->
+- [x] Swagger de ambos servicios con descripciones y ejemplos. Tests: `OpenApiDocumentationTest.ac_18_3_everyOperationOfTheApiHasADescriptionAndAnExamplePerResponse`, `OpenApiDocumentationTest.d282_theActuatorHealthOfPartBIsDocumentedLikeTheRest`, `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest` y `ai-service/tests/test_openapi_docs.py`. <!-- owner, 2026-12-05 -->
+- [x] `/docs` coherente con el código (revisión final punto por punto de `02` y `06`). Revisión de C6 (`CHANGELOG.md`, "Sprint 8 — Coherencia de /docs"): `06` cotejado de forma mecánica (rutas, parámetros, códigos, catálogos de error, cabeceras y campos de los ejemplos); `02` en dos niveles, 36 AC Must con las aserciones de sus tests leídas y 45 cotejados por el nombre del test; tres notas de doc corregidas, y las discrepancias #4 y #5 resueltas en `fix/NFR-09-health-empty-body` y `test/FR-03-sample-set`. <!-- owner, 2026-12-05 -->
+- [x] ADRs de todas las decisiones tomadas durante el desarrollo. Revisión de D1–D411 con las categorías de `09` §5.2 y comparación mecánica de la allowlist, los verificadores y los umbrales por defecto (`CHANGELOG.md`, "Sprint 8 — Coherencia de /docs"): ninguna decisión pide un ADR nuevo. <!-- owner, 2026-12-05 -->
+- [x] Sección "Cómo cambiar de proveedor LLM" verificada con al menos dos proveedores (`mock` + uno real), incluida la advertencia de configurar un límite de gasto en el proveedor. README, "How to switch LLM provider": `mock` (CI y su reporte), `openai_compatible` (Ollama, corrida manual del Sprint 5) y `anthropic` (reporte de `claude-haiku-5-5`). <!-- owner, 2026-12-05 -->
+- [x] README con sección "Limitaciones conocidas" que incluya al menos: sin autenticación; la redacción no aplica a `MALFORMED_ROW`; un lote `FAILED` sin FR-21 solo se reprocesa con `down -v`; `MAP_TO_ENUM` solo auto-corrige alias presentes en `country-aliases.v1.yaml`; la confianza del LLM no está calibrada. <!-- rev: R-23, R-12, R-06 --> README, "Known limitations and scope". <!-- owner, 2026-12-05 -->
 
 ### 3.5 Prueba de aceptación final (guion)
 
