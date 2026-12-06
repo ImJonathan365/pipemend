@@ -3514,3 +3514,82 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   `nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`; ningún método ni aserción existente cambia.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
   `docs/CHANGELOG.md`.
+
+## Sprint 8 — Coherencia de /docs (2026-12-05)
+- Rama `docs/docs-coherence` (C6; casillas 65 y 66 de `08`), *time-box* de 1,5 h; usados ≈ 75 min (≈ 55 en la primera
+  pasada y ≈ 20 en la lectura de aserciones que pidió el owner). Solo cambia `/docs` (D414).
+- Método (D412, D418): primero `06` de forma mecánica, después los AC de `02`. La spec de `ai-service` es la de
+  `contracts/` (igual a la servida por AC-18.4); para el pipeline bastaron los controladores, los records de respuesta y
+  el listado de operaciones y códigos de `/v3/api-docs` sacado en C5 (ver la desviación de D418). Clasificación por
+  rastro de decisión (D413).
+- Revisado sin discrepancias (conteos):
+  - `06` Parte B: 10 rutas vigentes más `/actuator/health` frente a los 6 controladores (las 2 recortadas, marcadas);
+    los parámetros de consulta de las 4 rutas con filtros; los códigos HTTP de las 7 secciones B.1 a B.6 frente a la spec
+    (el `200` lo da el ejemplo y el `400` por UUID inválido, la regla general); 12 `code` de error, todos en el código;
+    los campos de los ejemplos de B.1 (202 y 409), B.3, B.4, B.5 y B.6 frente a `IngestionResponse`,
+    `ApiExceptionHandler`, `MetricsSummary`, `QuarantineDetail`, `QuarantineListItem`, `CorrectionResponse` y
+    `SampleResponse`; las cabeceras `Location` (202), `X-Request-Id`, `X-Batch-Id` y `Allow` (405).
+  - `06` Parte A: los 11 `code` de A.5, todos en `ai-service`; las cabeceras. Los cuerpos de A.1 los fijan los tests de
+    contrato existentes con las fixtures compartidas.
+  - `02`, los 81 AC Must (AC-20.3 incluido), con dos niveles de cotejo:
+    - Aserciones leídas (36): FR-06 (AC-06.1 a 06.7), FR-08 (AC-08.1 a 08.8), FR-09 (AC-09.1 a 09.5), FR-10 (AC-10.1
+      a 10.6), FR-11 (AC-11.1 a 11.3) y FR-14 (AC-14.1 a 14.4), más AC-04.1, AC-13.2 y AC-18.2. Las de los AC de FR-08
+      que nombran el AC solo en el docstring (`ai-service`) se leyeron en las funciones que lo citan.
+    - Solo por nombre del test frente al texto del AC (45): FR-01, FR-04 (salvo AC-04.1), FR-07, FR-12, FR-13 (salvo
+      AC-13.2), FR-15, FR-17, FR-18 (salvo AC-18.2), FR-19 y AC-20.3.
+    - Ninguna discrepancia en ninguno de los dos niveles más allá de las de la tabla.
+  - `02`: 8 motivos de cuarentena de §5 iguales al enum `QuarantineReason`; los AC Should de FR-03, FR-16 y FR-20 con test salvo AC-03.3 (abajo); FR-02, FR-05 (salvo
+    AC-05.1, el `REJECTED`), FR-21 y FR-22 sin tests porque están recortados y marcados.
+- Discrepancias (D415):
+
+  | # | Doc | Código o test | Evidencia | Tipo | Resolución |
+  |---|---|---|---|---|---|
+  | 1 | `02` AC-08.8: el tope diario aplica a `/v1/triage` y a `/v1/schema-drift/analyze` | `/v1/schema-drift/analyze` no existe | FR-05 recortado (owner, 2026-12-01); nota de `06` A.2; "Sprint 6 — Cierre", pendientes obsoletos | Doc desactualizado | Nota en AC-08.8 |
+  | 2 | `02` AC-19.2: produce `*.dirty.csv` y `*.labels.csv` | El generador escribe `dirty-{n}.csv` y `dirty-{n}.labels.csv`; las columnas coinciden | `10` §5; `test_ac_19_3_committed_dirty_1k_matches_the_generator` | Doc desactualizado | Nota en AC-19.2 |
+  | 3 | `06` B.2: el ejemplo muestra `schemaMapping` como `{ "strategy": "IDENTITY" }`, sin decir que está resumido | La respuesta lleva `mapping`, `strategy`, `ignoredHeaders` y `missingOptionalFields` | `05` §5; respuesta real de la corrida de B4 | Doc incompleto | Nota en B.2 que remite a `05` §5 |
+  | 4 | `03` l.116 (NFR-09): el indicador de IA informa `UNKNOWN` cuando la IA "no responde o no está ok" | Con un `200` de cuerpo vacío, `AiServiceHealthIndicator` lanza fuera de su `catch` en lugar de dar `UNKNOWN` | Nota del owner (2026-11-29); el código de `health()` | Código mal | Sin cambio aquí; rama propuesta `fix/NFR-09-health-empty-body` |
+  | 5 | `02` AC-03.3: muestras mínimas (`clean-1k`, `dirty-1k`, `dirty-10k`, `drift-legacy-headers`, `raw-natural-2k`; `dirty-1k.json` recortado) | Las muestras existen y se sirven (listado de B.6 en C4 y C5), pero ningún test comprueba el conjunto: `SamplesEndpointTest` usa archivos sintéticos | `d300_theListingHasTheCsvSamplesByNameWithoutGroundTruth` | Falta test | Sin cambio aquí; rama propuesta `test/FR-03-sample-set` |
+
+- Casilla 65 **abierta** (D417): la revisión está completa, pero quedan abiertas la #4 (código) y la #5 (test).
+- Casilla 66 (D416), marcada:
+  - Recorrido de D1–D411 con las categorías de `09` §5.2. Candidatas revisadas, ninguna pide ADR: D1 `uv` (herramienta de
+    build, sin versión mayor de runtime); D37 (contenido inicial de `country-aliases.v1.yaml` al crearlo, no un cambio);
+    D150 (`MAP_TO_ENUM` con su propio umbral, sin cambiar defaults); D155, D156, D161 y D166 (interpretaciones de la
+    primera implementación de los verificadores, todas más estrictas, aprobadas en el Sprint 4); D223 (constantes del
+    circuito con su cita a NFR-07); D282 y D287 (documentación y comportamiento local del indicador); D22, D352, D375,
+    D383 a D385 (herramientas de CI); Resilience4j, springdoc y WireMock (bibliotecas, no infraestructura). Los cierres
+    de los Sprints 4, 5 y 6 ya decían "ninguna decisión pide ADR".
+  - Sin tablas, índices únicos ni CHECK nuevos tras el diseño: solo `V1__spring_batch_schema.sql` y
+    `V2__core_tables.sql`.
+  - (a) Allowlist: las 6 operaciones de `CorrectionCatalog` con los mismos campos que `02` §4 (`RENAME_COLUMN` fuera
+    del catálogo, FR-05 recortado); 6 verificadores, uno por operación; los 7 códigos de `VerificationCode` iguales a
+    los de AC-10.5, que incluyen los 4 de ADR-0008.
+  - (b) Umbrales y valores por defecto: los 13 de `04` §8 iguales en `.env.example` y en los valores por defecto del
+    código (`application.yml` y `ai-service/app/config.py`), entre ellos `AI_MIN_CONFIDENCE` 0.85,
+    `AI_ENUM_MIN_CONFIDENCE` 0.90, `AI_MAX_CALLS_PER_BATCH` 500, `PIPELINE_CHUNK_SIZE` 100 y `LLM_MAX_CALLS_PER_DAY`
+    2000.
+  - Ninguna diferencia sin ADR, así que nada que consultar como 🔴.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C6 docs/docs-coherence (casillas 65 y 66), con time-box de 1,5 h:
+  revisión de docs/06 frente a las specs reales y el código, y de docs/02 AC por AC frente a sus tests, registrada en una
+  tabla de discrepancias en docs/CHANGELOG.md con la clasificación por rastro de decisión; solo se corrigen docs/02 y
+  docs/06 cuando el doc está desactualizado, y lo que sea de código u otros documentos se lista con una rama propuesta;
+  la tabla de decisiones sin ADR según 09 §5.2, con cualquier ADR necesario como Proposed en una rama aparte; parar al
+  cumplir el time-box e informar; las casillas 65 y 66 de docs/08 solo si se cumplen; con las decisiones D412 a D418."
+  Precisiones del owner: la discrepancia de NFR-09 como "código mal" con su rama propuesta; la comparación mecánica de
+  allowlist, verificadores y umbrales en la casilla 66.
+- Decisiones:
+  - D412: orden de la revisión, primero `06` y después `02`. | Reversible: sí | Aprobado por: owner.
+  - D413: clasificación por rastro de decisión. | Reversible: sí | Aprobado por: owner.
+  - D414: solo se corrigen `02` y `06`; lo demás se lista. | Reversible: sí | Aprobado por: owner.
+  - D415: tabla de discrepancias con conteos de lo revisado. | Reversible: sí | Aprobado por: owner.
+  - D416: casilla 66 por recorrido de D-xxx y comparación mecánica. | Reversible: sí | Aprobado por: owner.
+  - D417: casilla 65 solo sin discrepancias de código abiertas. | Reversible: sí | Aprobado por: owner.
+  - D418: la spec real del pipeline sale de un stack aparte (`-p pipemend-docs`, puertos alternos, `down -v --rmi
+    local`), y la de `ai-service` de `contracts/`, que el test de AC-18.4 mantiene igual a la servida. | Reversible: sí
+    | Aprobado por: owner.
+    - Desviación: el build en frío del stack pasó de 10 min y se paró sin terminar (limpiado con `down -v --rmi local`
+      y la imagen suelta `pipemend-docs-ai-service` borrada); para la spec del pipeline se usó el listado de
+      operaciones y códigos de `/v3/api-docs` sacado en C5, más los controladores y los records de respuesta.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/02-requisitos-funcionales.md`, 🟠
+  `docs/06-contrato-api.md`, 🟠 `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
