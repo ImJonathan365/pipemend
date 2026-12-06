@@ -3327,3 +3327,62 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `.github/workflows/ci.yml`, 🟠
   `docs/08-definition-of-done.md`, 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — Script de demo (2026-12-05)
+- Rama `feat/demo-script` (C4; casilla 63 de `08`, la parte de la demo). Nuevo `scripts/demo.sh`, ejecutable, en bash
+  estricto (`set -euo pipefail`) con `curl` y `jq`, contra un stack de `docker compose` ya levantado y solo con la API
+  pública de `06`:
+  - Salud (`/actuator/health`, A.3 `/health`) y guarda del proveedor por A.4 `/v1/info`: si no es `mock`, sale con 4
+    antes de cualquier otra llamada, salvo `--allow-real-provider` (D391). Nunca lee `.env`.
+  - B.6: comprueba que `clean-1k.csv` y `dirty-1k.csv` están listadas y las lanza; un `409 DUPLICATE_INGESTION`
+    reutiliza `existingBatchId`, así que se puede repetir sin `down -v` (D390).
+  - B.2 cada segundo: `RECEIVED` y `RUNNING` esperan; `COMPLETED` sigue; `FAILED` y `REJECTED` salen con 7 imprimiendo
+    `failureReason`; cualquier otro estado, con 5; pasado `DEMO_TIMEOUT_SECONDS` (180 por defecto), con 6.
+  - Por lote: `counts`, `durationMs` y el invariante `read = direct + autoCorrected + quarantined` (si no, 8).
+  - B.3 de `dirty-1k`, tres correcciones de B.5 y dos registros de cuarentena con su detalle de B.4 (motivo, severidad y
+    `summary`). Lo que viene de los datos se imprime sin caracteres de control (`gsub("[\u0000-\u001f\u007f]"; "")`) y
+    nunca se imprime el registro crudo; un valor `null` sale como `null`, sin comillas.
+  - Configuración por variables de entorno (`PIPEMEND_API_URL`, `PIPEMEND_AI_URL`, `DEMO_TIMEOUT_SECONDS`), `curl -sS
+    --max-time 10` por petición y códigos de salida 0 ok, 1 uso, 2 API inalcanzable o no sana, 3 falta una dependencia,
+    4 proveedor no `mock`, 5 respuesta inesperada, 6 tiempo agotado, 7 lote `FAILED` o `REJECTED`, 8 invariante roto
+    (D392, D393).
+  - No cubre la IA apagada del guion de `08` §3.5 (paso 8), que exige parar un contenedor: queda para C7 (D396).
+- Verificación: `bash -n` y `shellcheck` v0.10.0 (imagen `koalaman/shellcheck:v0.10.0`, solo en local; D394) sin
+  avisos. Corridas reales con `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000 docker compose -p
+  pipemend-demo --env-file .env.example up --build -d` y `down -v --rmi local` al terminar:
+  - Primera corrida, código 0: `clean-1k` 1000 directas en 433 ms; `dirty-1k` 950 directas, 30 autocorregidas y 20 en
+    cuarentena en 614 ms; 44 solicitudes de IA sin caché, 6 aciertos y 0 llamadas al LLM; correcciones TRIM 3,
+    NORMALIZE_CASE 3, PARSE_DATE 9, PARSE_NUMBER 12, MAP_TO_ENUM 6 y NULLIFY_TOKEN 3; cuarentena `AI_REVIEW_REQUIRED` 20.
+  - Segunda corrida, código 0: los dos `409` reutilizan los lotes y los números son los mismos.
+  - Guarda: `PIPEMEND_AI_URL` hacia un servidor estático en loopback cuyo `/v1/info` dice `anthropic`: código 4, sin
+    ninguna llamada a la ingesta. Sin `jq` en el `PATH`: código 3. API en un puerto cerrado: código 2. Argumento
+    desconocido: código 1.
+  - Tras corregir el formato de `null` en las correcciones, una tercera corrida: código 0.
+- Compatibilidad con el bash 3.2 de macOS: sin `declare -A`. Los lotes van en un array indexado paralelo a `SAMPLES`
+  (`BATCH_IDS[i]`) y los bucles recorren el índice; el comportamiento no cambia. Verificado de nuevo: `bash -n` y
+  `shellcheck` v0.10.0 limpios; en la imagen `bash:3.2` (GNU bash 3.2.57), `bash -n` limpio, `--help` con código 0 y la
+  prueba sin `jq` con código 3. Con un stack nuevo en `-p pipemend-demo` y los mismos puertos alternos (arranque en 18
+  s con la caché de build), una corrida con código 0 (los mismos números: `clean-1k` 1000 directas; `dirty-1k` 950,
+  30 y 20; 44 solicitudes y 6 aciertos de caché) y la del `409` con código 0; `down -v --rmi local` al terminar.
+- README y `AGENTS.md` sin cambios: la demo entra en el README en C5 (D395).
+- Aprobación del owner (2026-12-05): "Apruebo la rama C4 feat/demo-script (casilla 63, demo): scripts/demo.sh en bash
+  estricto con curl y jq, solo la API pública de docs/06 contra el stack ya levantado (salud, guarda de proveedor por
+  /v1/info con salida 4 salvo --allow-real-provider, muestras clean-1k y dirty-1k con el 409 reutilizando
+  existingBatchId, espera con timeout, invariante, métricas, ejemplos de corrección y cuarentena), sin leer .env, con la
+  tabla de códigos de salida; verificado con bash -n, shellcheck v0.10.0 en Docker, dos corridas reales en -p
+  pipemend-demo --env-file .env.example con puertos alternos y down -v, y las pruebas de guarda, dependencias y API
+  caída; README y AGENTS.md para C5; la entrada en docs/CHANGELOG.md, con las decisiones D390 a D396." Precisiones del
+  owner: puertos alternos por variables del shell y `down -v --rmi local`; `RECEIVED`/`RUNNING` esperan, `FAILED`/
+  `REJECTED` salen con 7 y `failureReason`, cualquier otro estado con 5; lo que viene de los datos sin caracteres de
+  control y nunca el registro crudo; antes del commit, sin `declare -A` para el bash 3.2 de macOS.
+- Decisiones:
+  - D390: `clean-1k` y `dirty-1k` por el endpoint de muestras, idempotente con el `409`. | Reversible: sí | Aprobado
+    por: owner.
+  - D391: guarda del proveedor por `/v1/info`; nunca lee `.env`. | Reversible: sí | Aprobado por: owner.
+  - D392: variables de entorno, timeouts y tabla de códigos de salida. | Reversible: sí | Aprobado por: owner.
+  - D393: `bash`, `curl` y `jq`, comprobadas al inicio. | Reversible: sí | Aprobado por: owner.
+  - D394: `shellcheck` v0.10.0 en Docker, solo en local. | Reversible: sí | Aprobado por: owner.
+  - D395: README y `AGENTS.md` para C5. | Reversible: sí | Aprobado por: owner.
+  - D396: la IA apagada del guion, en C7. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
