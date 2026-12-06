@@ -3457,3 +3457,60 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno. Sin cambios de código.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
   `docs/CHANGELOG.md`. `README.md`, nombrado en la frase.
+
+## Sprint 8 — Swagger de actuator (2026-12-05)
+- Rama `docs/NFR-09-actuator-openapi` (NFR-09, AC-18.3; casilla 64 de `08`), por decisión del owner sobre el hueco que
+  dejó abierto C5: las cuatro operaciones de actuator que el Swagger de `pipeline-service` mostraba sin descripción ni
+  ejemplos.
+- `OpenApiConfiguration`: un segundo `OpenApiCustomizer`, `actuatorEndpointsDocumentation`, con el mismo mecanismo que
+  `/actuator/health` (D406). `GET /actuator`, `/actuator/info`, `/actuator/metrics` y
+  `/actuator/metrics/{requiredMetricName}` llevan `description` y, en su `200`, una descripción y un ejemplo para cada
+  tipo de contenido que declara springdoc. Los `summary` de springdoc se conservan; no se quita ni se oculta nada y
+  `management.endpoints` no cambia. El javadoc de la clase ya no dice que `info` y `metrics` quedan con la
+  documentación genérica.
+  - Ejemplos con la forma de las respuestas reales, comprobada en un stack aparte (`-p pipemend-probe`, puertos
+    alternos, `down -v --rmi local`): `/actuator` con `_links` de los seis enlaces que responde; `/actuator/info` con
+    `{}`, porque no hay contribuidores; `/actuator/metrics` con `names`, incluidos los medidores `pipemend.*` de NFR-09,
+    que la descripción aclara que aparecen tras el primer lote (sin lotes no hay ninguno); el detalle con
+    `pipemend.records.processed` (`name`, `measurements`, `availableTags`, sin `description` ni `baseUnit`, que el
+    contador no define).
+  - El `404` de `/actuator/metrics/{requiredMetricName}`: la respuesta real a un medidor inexistente es `404` con
+    `Content-Length: 0`, sin cuerpo. Se documenta solo con su descripción ("No meter with that name; the body is
+    empty"), sin `content` (D408).
+- `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`, método nuevo (D409): las rutas
+  `/actuator*` de la spec son exactamente cinco operaciones (las cuatro y `/actuator/health`); cada respuesta con cuerpo
+  pasa por el mismo `assertDocumented`; la única respuesta sin cuerpo es el `404` del detalle, con descripción, y
+  `GET /actuator/metrics/no.such.meter` responde `404` con el cuerpo vacío; las claves de primer nivel de cada ejemplo
+  existen en la respuesta real del mismo endpoint (`jvm.memory.used` para el detalle, porque antes de un lote no hay
+  medidores `pipemend.*`) (D407). `assertDocumented` y los demás métodos no cambian.
+- `docs/06` y `contracts/` sin cambios (D410): la Parte B de `06` lista `/actuator/health` porque la demo y la CI
+  dependen de su forma; `info` y `metrics` son los endpoints estándar que exige NFR-09 (`03`), documentarlos en Swagger
+  no cambia su comportamiento, y `contracts/` solo guarda la spec de `ai-service`.
+- Inyecciones (suite completa con `--rerun-tasks`, archivo restaurado después); todos los tests que fallan:
+  - I1, sin la descripción de `/actuator/info`: `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`.
+  - I2, `names` cambiado a `metricNames` en el ejemplo de `/actuator/metrics`: el mismo, por las claves frente a la
+    respuesta real.
+  - I3, `env` añadido a `management.endpoints.web.exposure.include` solo en la inyección: el mismo, por el conjunto
+    exacto de operaciones.
+- Suite limpia: 873 tests, 0 fallos (872 + 1); `jacocoTestCoverageVerification` y `spotlessCheck` limpios.
+- Casilla 64 marcada (D411).
+- Aprobación del owner (2026-12-05): "Apruebo la rama docs/NFR-09-actuator-openapi (NFR-09, AC-18.3; casilla 64): en
+  OpenApiConfiguration, descripción y un ejemplo por respuesta con cuerpo para /actuator, /actuator/info,
+  /actuator/metrics y /actuator/metrics/{requiredMetricName} con el mismo mecanismo que /actuator/health, el 404 sin
+  cuerpo documentado solo con su descripción, sin quitar ni ocultar nada ni tocar management; un método nuevo en
+  OpenApiDocumentationTest con el conjunto exacto de operaciones de actuator, assertDocumented en las respuestas con
+  cuerpo, el 404 vacío comprobado por HTTP y las claves de los ejemplos frente a las respuestas reales, declarado en
+  Existing tests changed; docs/06 y contracts sin cambios; las inyecciones I1 a I3 con la suite completa
+  --rerun-tasks; la casilla 64 de docs/08 y la entrada en docs/CHANGELOG.md, con las decisiones D406 a D411."
+  Precisión del owner: si el `404` real trajera cuerpo, documentarlo con su ejemplo; trajo cuerpo vacío.
+- Decisiones:
+  - D406: el mismo mecanismo de `OpenApiCustomizer` para las cuatro operaciones. | Reversible: sí | Aprobado por: owner.
+  - D407: ejemplos con la forma real, comprobada por el test. | Reversible: sí | Aprobado por: owner.
+  - D408: el `404` sin cuerpo, solo con descripción. | Reversible: sí | Aprobado por: owner.
+  - D409: método nuevo con el conjunto exacto de operaciones de actuator. | Reversible: sí | Aprobado por: owner.
+  - D410: `docs/06` y `contracts/` sin cambios. | Reversible: sí | Aprobado por: owner.
+  - D411: casilla 64 con los tests de ambos servicios. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: `OpenApiDocumentationTest` gana el método
+  `nfr_09_everyActuatorOperationIsDocumentedLikeTheRest`; ningún método ni aserción existente cambia.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`.

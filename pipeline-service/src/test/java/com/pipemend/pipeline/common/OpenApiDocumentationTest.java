@@ -3,6 +3,7 @@ package com.pipemend.pipeline.common;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pipemend.pipeline.PostgresTestConfiguration;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * FR-18 over real HTTP: Swagger UI and the spec are served (AC-18.1), and every endpoint of docs/06 part B has a
@@ -92,6 +94,64 @@ class OpenApiDocumentationTest {
         assertThat(examples(health.at("/responses/503")))
                 .allSatisfy(
                         example -> assertThat(example.get("status").asString()).isEqualTo("DOWN"));
+    }
+
+    @Test
+    void nfr_09_everyActuatorOperationIsDocumentedLikeTheRest() {
+        List<String> operations = new ArrayList<>();
+        List<String> withoutBody = new ArrayList<>();
+        for (Map.Entry<String, JsonNode> path : spec.get("paths").properties()) {
+            if (!path.getKey().startsWith("/actuator")) {
+                continue;
+            }
+            for (Map.Entry<String, JsonNode> operation : path.getValue().properties()) {
+                String name = operation.getKey() + " " + path.getKey();
+                operations.add(name);
+                // A response springdoc declares without a body is checked on its own, below; every other one goes
+                // through the same assertions as the API.
+                ObjectNode withBodies = (ObjectNode) operation.getValue().deepCopy();
+                ObjectNode responses = (ObjectNode) withBodies.get("responses");
+                for (String code : List.copyOf(responses.propertyNames())) {
+                    if (responses.get(code).path("content").isEmpty()) {
+                        assertThat(responses.get(code).path("description").asString(""))
+                                .as(name + " " + code)
+                                .isNotBlank();
+                        withoutBody.add(name + " " + code);
+                        responses.remove(code);
+                    }
+                }
+                assertDocumented(name, withBodies);
+            }
+        }
+
+        assertThat(operations)
+                .containsExactlyInAnyOrder(
+                        "get /actuator",
+                        "get /actuator/health",
+                        "get /actuator/info",
+                        "get /actuator/metrics",
+                        "get /actuator/metrics/{requiredMetricName}");
+        assertThat(withoutBody).containsExactly("get /actuator/metrics/{requiredMetricName} 404");
+        String unknownMeter = http.get()
+                .uri("/actuator/metrics/no.such.meter")
+                .exchange((request, response) -> response.getStatusCode().value() + ":"
+                        + new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8));
+        assertThat(unknownMeter).isEqualTo("404:");
+        // The examples are shaped like the real answers; jvm.memory.used stands for any meter, because no pipemend.*
+        // meter exists before a batch runs.
+        Map<String, String> real = Map.of(
+                "/actuator", "/actuator",
+                "/actuator/info", "/actuator/info",
+                "/actuator/metrics", "/actuator/metrics",
+                "/actuator/metrics/{requiredMetricName}", "/actuator/metrics/jvm.memory.used");
+        real.forEach((path, uri) -> {
+            JsonNode answer = JSON.readTree(http.get().uri(uri).retrieve().body(String.class));
+            assertThat(examples(spec.get("paths").get(path).at("/get/responses/200")))
+                    .as(path)
+                    .isNotEmpty()
+                    .allSatisfy(example ->
+                            assertThat(answer.propertyNames()).as(path).containsAll(example.propertyNames()));
+        });
     }
 
     private static void assertDocumented(String name, JsonNode operation) {

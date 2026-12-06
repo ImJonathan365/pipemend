@@ -2,6 +2,7 @@ package com.pipemend.pipeline.common;
 
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
@@ -16,7 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * /actuator/health is an endpoint of docs/06 part B, so it gets a description and examples like the rest (AC-18.3,
- * D282), aiService included (D287). /actuator/info and /actuator/metrics keep the generic documentation of springdoc.
+ * D282), aiService included (D287). The other actuator endpoints of NFR-09 that springdoc shows get the same (D406),
+ * with examples shaped like their real answers.
  */
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfiguration {
@@ -83,6 +85,77 @@ public class OpenApiConfiguration {
                                                             .summary("PostgreSQL down")
                                                             .value(parse(json, DOWN))))));
         };
+    }
+
+    private static final String LINKS = """
+            {"_links": {"self": {"href": "http://localhost:8080/actuator", "templated": false},
+              "info": {"href": "http://localhost:8080/actuator/info", "templated": false},
+              "health": {"href": "http://localhost:8080/actuator/health", "templated": false},
+              "health-path": {"href": "http://localhost:8080/actuator/health/{*path}", "templated": true},
+              "metrics": {"href": "http://localhost:8080/actuator/metrics", "templated": false},
+              "metrics-requiredMetricName": {"href": "http://localhost:8080/actuator/metrics/{requiredMetricName}",
+                "templated": true}}}
+            """;
+    // No info contributor is configured, so the endpoint answers an empty object.
+    private static final String INFO = "{}";
+    private static final String NAMES = """
+            {"names": ["hikaricp.connections.active", "http.server.requests", "jvm.memory.used",
+              "pipemend.ai.triage.latency", "pipemend.batch.duration", "pipemend.quarantine",
+              "pipemend.records.processed"]}
+            """;
+    private static final String METRIC = """
+            {"name": "pipemend.records.processed",
+             "measurements": [{"statistic": "COUNT", "value": 1000.0}],
+             "availableTags": [{"tag": "outcome", "values": ["auto_corrected", "direct", "quarantined"]}]}
+            """;
+
+    @Bean
+    OpenApiCustomizer actuatorEndpointsDocumentation() {
+        JsonMapper json = JsonMapper.builder().build();
+        return openApi -> {
+            document(
+                    openApi.getPaths(),
+                    "/actuator",
+                    "Links to the actuator endpoints this service exposes (NFR-09).",
+                    "The links, by endpoint id",
+                    new Example().summary("Exposed endpoints").value(parse(json, LINKS)));
+            document(
+                    openApi.getPaths(),
+                    "/actuator/info",
+                    "Build and application information (NFR-09). No contributor is configured, so it is empty.",
+                    "The information, empty in this service",
+                    new Example().summary("No contributor").value(parse(json, INFO)));
+            document(
+                    openApi.getPaths(),
+                    "/actuator/metrics",
+                    "Names of the Micrometer meters (NFR-09). The pipemend.* meters appear once a batch has run.",
+                    "The meter names",
+                    new Example().summary("After a batch").value(parse(json, NAMES)));
+            Operation metric = document(
+                    openApi.getPaths(),
+                    "/actuator/metrics/{requiredMetricName}",
+                    "Measurements and tags of one meter (NFR-09), such as pipemend.records.processed by outcome.",
+                    "The meter",
+                    new Example().summary("Records processed after dirty-1k").value(parse(json, METRIC)));
+            if (metric != null && metric.getResponses().get("404") != null) {
+                metric.getResponses().get("404").setDescription("No meter with that name; the body is empty");
+            }
+        };
+    }
+
+    /** Description of the operation and of its 200, with the example; null when springdoc did not publish it. */
+    private static Operation document(
+            Paths paths, String path, String description, String okDescription, Example example) {
+        PathItem item = paths == null ? null : paths.get(path);
+        if (item == null || item.getGet() == null) {
+            return null;
+        }
+        Operation get = item.getGet();
+        get.setDescription(description);
+        ApiResponse ok = get.getResponses().get("200");
+        ok.setDescription(okDescription);
+        ok.setContent(withExamples(ok.getContent(), Map.of("example", example)));
+        return get;
     }
 
     private static Map<String, Object> parse(JsonMapper json, String example) {
