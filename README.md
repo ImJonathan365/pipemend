@@ -166,8 +166,6 @@ The provider is startup configuration in `.env`; restart the stack after changin
 - ai-service's Swagger UI at `/docs` loads its scripts from a CDN (`swagger-ui-dist@5` on jsdelivr), so it does not
   render without internet; `/openapi.json` is always served.
 - `scripts/demo.sh` needs bash 3.2 or later, `curl` and `jq`.
-- If ai-service answered `/health` with an empty `200`, `/actuator/health` would fail instead of reporting the AI as
-  unknown (found by reading the code, not reproduced).
 - Results with a real LLM vary between runs: `NULLIFY_TOKEN` corrections were 3 in one run and 0 in another on the
   same file. Run-to-run variability (NFR-13) has not been measured.
 - The performance numbers come from a single laptop run; portability (NFR-18) has only been checked on Linux amd64.

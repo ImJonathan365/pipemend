@@ -46,12 +46,14 @@ public class AiServiceHealthIndicator implements HealthIndicator {
     public Health health() {
         JsonNode body;
         try {
-            body = json.readTree(rest.get().uri("/health").retrieve().body(String.class));
+            String text = rest.get().uri("/health").retrieve().body(String.class);
+            // NFR-09: an empty 200 is no answer; parsing a null body would throw outside this catch.
+            if (text == null || text.isBlank()) {
+                return noAnswer();
+            }
+            body = json.readTree(text);
         } catch (RestClientException | JacksonException e) {
-            // A short reason only: no exception message and no body reach the health details.
-            return Health.unknown()
-                    .withDetail("reason", "ai-service did not answer /health")
-                    .build();
+            return noAnswer();
         }
         String status = body.path("status").asString("");
         Health.Builder health = "ok".equals(status) ? Health.up() : Health.unknown();
@@ -61,5 +63,12 @@ public class AiServiceHealthIndicator implements HealthIndicator {
             health.withDetail("provider", body.get("provider").asString());
         }
         return health.build();
+    }
+
+    /** A short reason only: no exception message and no body reach the health details. */
+    private static Health noAnswer() {
+        return Health.unknown()
+                .withDetail("reason", "ai-service did not answer /health")
+                .build();
     }
 }
