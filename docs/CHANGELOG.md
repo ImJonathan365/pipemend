@@ -3386,3 +3386,74 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
   - D396: la IA apagada del guion, en C7. | Reversible: sí | Aprobado por: owner.
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/CHANGELOG.md`.
+
+## Sprint 8 — README completo (2026-12-05)
+- Rama `docs/readme-v1` (C5; casillas 36, 63, 64, 67 y 68 de `08`). `README.md` reescrito en inglés (D397): pitch de
+  tres líneas, diagrama Mermaid del flujo ETL (de `04` §4 y §5), stack, quickstart, demo de cinco minutos con
+  `scripts/demo.sh`, captura de texto de una corrida real, resultados de evaluación, decisiones clave (ADR-0001 a
+  ADR-0009), "How to switch LLM provider", limitaciones y alcance, roadmap, tests, documentación, Status y licencia.
+  - Sin GIF (D398), por el punto de control del inicio del Sprint 8 (D350): la captura es la salida de una corrida real
+    de `scripts/demo.sh` con `mock` el 2026-12-05, pegada sin tocar, con una línea que dice que ids y duraciones varían
+    y que corrió en los puertos alternos 18080 y 18000. El motivo queda aquí y en la casilla 63, no en el README.
+  - Resultados (D399): enlaces a los dos reportes de `reports/` con una línea de qué mide cada uno, sin números escritos
+    a mano; la línea de NFR-10 aprobada en el cierre del Sprint 7, enlazada al CHANGELOG.
+  - "How to switch LLM provider" (D402): `mock` (CI y su reporte), `openai_compatible` (Ollama en CPU, corrida 1 de
+    "Sprint 5 — Prueba manual con LLM real": el lote terminó `COMPLETED` y las llamadas lentas degradaron a
+    `AI_UNAVAILABLE`) y `anthropic` (el reporte de `claude-haiku-5-5`), con la advertencia en negrita de configurar un
+    límite de gasto, los topes `AI_MAX_CALLS_PER_BATCH` y `LLM_MAX_CALLS_PER_DAY` y la guarda de `demo.sh`. Sin
+    corridas de pago.
+  - Limitaciones (D403): las cinco mínimas de la casilla 68; Swagger UI de `ai-service` desde el CDN (C1d); bash 3.2+,
+    `curl` y `jq` para `demo.sh`; un `200` vacío en `/health` de `ai-service` haría fallar `/actuator/health` en lugar
+    de dar la IA como desconocida (leído en el código, no reproducido); la variabilidad de `NULLIFY_TOKEN` con el LLM
+    real y NFR-13 sin medir; NFR-10 de un solo portátil y NFR-18 solo en Linux amd64; `SCHEMA_DRIFT_UNRESOLVED` sin
+    FR-05.
+  - Alcance (D400, casilla 36): tabla de FR-02, 03, 05, 16, 20, 21 y 22 y de NFR-10, 13, 15 y 18 con su estado y
+    motivo, de `02`, `03` y este CHANGELOG.
+  - Roadmap, cada punto con su fuente en `/docs`: FR-05 y FR-02 (notas de recorte de `02`: "queda como siguiente
+    paso"); FR-21 y FR-22 (recortados en `02`); un prompt nuevo para `NULLIFY_TOKEN` ("Sprint 7 — Cierre", pendientes:
+    "cambiar el prompt pediría `triage_v2`"); Swagger UI servido en local ("Sprint 8 — Swagger UI de ai-service",
+    D374); autenticación, dashboard visual, reprocesado automático de la cuarentena y deduplicación entre filas (`01`,
+    tabla "Fuera del alcance", "Mejora futura"); capa analítica ELT/dbt (`01`, misma tabla, "Posible fase 2"); perfil
+    opcional de observabilidad en Compose (`01` X-15, "Could solo después de `v1.0`"). `AsyncItemProcessor` no entra:
+    está en X-10.
+  - Status (D405): "Sprint 8 of 8 in progress"; `v1.0` se declara tras la aceptación final (C7).
+- Swagger (D401, casilla 64): **queda abierta.** Recorriendo con `jq` `/v3/api-docs` y `/openapi.json` en el stack de
+  verificación, las 9 operaciones de `/api/v1`, `/actuator/health` y las 3 de `ai-service` tienen `summary`,
+  `description` y un ejemplo por respuesta con cuerpo (lo exigen ya `OpenApiDocumentationTest.ac_18_3_…`,
+  `d282_theActuatorHealthOfPartBIsDocumentedLikeTheRest` y `test_openapi_docs.py`). Pero el Swagger del pipeline
+  también lista `/actuator`, `/actuator/metrics`, `/actuator/metrics/{requiredMetricName}` y `/actuator/info` sin
+  `description` ni ejemplos. Arreglarlo es código (documentarlas u ocultarlas de la spec): otra rama con su plan.
+- Verificación (D404):
+  - Comprobación de enlaces del README (script desechable): 25 enlaces relativos, 0 rotos; los 2 externos no se
+    descargan.
+  - Suite de `tools`: 42 tests, incluido el de enlaces a `reports/`.
+  - Un `git clone` del repo en el scratchpad solo como checkout limpio; los comandos, desde el README nuevo: en el clon,
+    `cp .env.example .env` (su propio `.env`) y `POSTGRES_HOST_PORT=15432 PIPELINE_HOST_PORT=18080 AI_HOST_PORT=18000
+    docker compose -p pipemend-readme up --build -d --wait`; las cinco URL del quickstart (ambos Swagger, ambos health
+    y `/v1/info`) dan `200`; `scripts/demo.sh` con las URL alternas, código 0; `down -v --rmi local` y el clon borrado.
+    Los volúmenes e imágenes del owner siguen intactos.
+- Casillas 36, 63, 67 y 68 marcadas; la 64, abierta.
+- Aprobación del owner (2026-12-05): "Apruebo la rama C5 docs/readme-v1 (casillas 36, 63, 64, 67 y 68): README completo
+  en inglés con pitch, diagrama Mermaid, stack, quickstart, demo de 5 minutos con scripts/demo.sh y una captura de
+  texto de una corrida real en lugar de GIF, resultados con enlaces a reports/ sin números a mano y la línea de NFR-10
+  ya aprobada, decisiones clave con enlaces a los ADR, "How to switch LLM provider" apoyada en Ollama (Sprint 5) y Haiku
+  (B4) con la advertencia de límite de gasto y sin corridas de pago, limitaciones y alcance con la tabla de FR y NFR
+  Should, y roadmap; Status en "Sprint 8 of 8 in progress"; la revisión de ambos Swagger con los tests de AC-18.3 (un
+  hueco sería otra rama); la verificación con la suite de tools, la comprobación de enlaces y el README seguido en un
+  clon desechable con puertos alternos y down -v --rmi local; las casillas 36, 63, 64, 67 y 68 de docs/08 y la entrada
+  en docs/CHANGELOG.md, con las decisiones D397 a D405." Precisiones del owner: roadmap sin `AsyncItemProcessor` y con
+  la fuente de cada punto; la línea de la captura (mock, fecha, ids y duraciones variables); la limitación del health
+  por su efecto visible, sin nombres de clases.
+- Decisiones:
+  - D397: estructura del README en inglés. | Reversible: sí | Aprobado por: owner.
+  - D398: sin GIF; captura de texto de `demo.sh`. | Reversible: sí | Aprobado por: owner.
+  - D399: resultados por enlaces y la línea de NFR-10 ya aprobada. | Reversible: sí | Aprobado por: owner.
+  - D400: casilla 36 con la tabla de Should y Could. | Reversible: sí | Aprobado por: owner.
+  - D401: casilla 64 por tests y revisión a mano; un hueco es otra rama. | Reversible: sí | Aprobado por: owner.
+  - D402: casilla 67 con `mock`, Ollama y Haiku, sin corridas de pago. | Reversible: sí | Aprobado por: owner.
+  - D403: casilla 68 con las mínimas y las añadidas. | Reversible: sí | Aprobado por: owner.
+  - D404: verificación en un clon desechable, enlaces y `tools`. | Reversible: sí | Aprobado por: owner.
+  - D405: Status "Sprint 8 of 8 in progress". | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`. `README.md`, nombrado en la frase.
