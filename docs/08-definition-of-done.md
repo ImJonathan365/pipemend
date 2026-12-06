@@ -61,7 +61,7 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 ### 3.4 Documentación y presentación
 
 - [x] README raíz con: pitch de 3 líneas, diagrama, stack, quickstart, demo de 5 minutos (comandos `curl` o `scripts/demo.sh`), capturas/GIF, resultados de evaluación, decisiones clave (enlaces a ADRs), limitaciones conocidas, roadmap (fase 2). Sin GIF por el punto de control del inicio del Sprint 8 (D350): la captura es la salida de texto de una corrida real de `scripts/demo.sh`. <!-- owner, 2026-12-05 -->
-- [ ] Swagger de ambos servicios con descripciones y ejemplos.
+- [x] Swagger de ambos servicios con descripciones y ejemplos. Tests: `OpenApiDocumentationTest.ac_18_3_everyOperationOfTheApiHasADescriptionAndAnExamplePerResponse`, `OpenApiDocumentationTest.d282_theActuatorHealthOfPartBIsDocumentedLikeTheRest`, `OpenApiDocumentationTest.nfr_09_everyActuatorOperationIsDocumentedLikeTheRest` y `ai-service/tests/test_openapi_docs.py`. <!-- owner, 2026-12-05 -->
 - [ ] `/docs` coherente con el código (revisión final punto por punto de `02` y `06`).
 - [ ] ADRs de todas las decisiones tomadas durante el desarrollo.
 - [x] Sección "Cómo cambiar de proveedor LLM" verificada con al menos dos proveedores (`mock` + uno real), incluida la advertencia de configurar un límite de gasto en el proveedor. README, "How to switch LLM provider": `mock` (CI y su reporte), `openai_compatible` (Ollama, corrida manual del Sprint 5) y `anthropic` (reporte de `claude-haiku-5-5`). <!-- owner, 2026-12-05 -->
