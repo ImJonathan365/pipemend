@@ -32,10 +32,10 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 
 ### 3.1 Funcional
 
-- [ ] Todos los FR **Must** implementados y sus AC cubiertos por tests.
+- [x] Todos los FR **Must** implementados y sus AC cubiertos por tests. Evidencia: `CHANGELOG.md`, "Sprint 8 — Revisión de los Must" (78 de 81 AC Must con test) y las ramas que cubren el resto: "Invariante de clean-1k" (AC-11.3), "Pureza del validador" (AC-06.4), "Chunk y escritura por lotes" (AC-13.2) y "Swagger UI de ai-service" (AC-18.2). <!-- owner, 2026-12-06 -->
 - [x] FR **Should** implementados o documentados como recortados en el README (sección "Limitaciones y siguientes pasos"), con su motivo. README, "Known limitations and scope": tabla de FR Should y Could y de NFR Should con su estado y motivo. <!-- owner, 2026-12-05 -->
-- [ ] Muestras de FR-03 disponibles y funcionando (las que no se hayan recortado).
-- [ ] Con el servicio de IA apagado, un lote con registros sucios termina `COMPLETED` y los inválidos quedan en cuarentena con `AI_UNAVAILABLE` (verificado por test).
+- [x] Muestras de FR-03 disponibles y funcionando (las que no se hayan recortado). Evidencia: `SampleSetTest` (las 5 muestras vigentes), `SamplesEndpointTest`; `clean-1k` y `dirty-1k` `COMPLETED` en las corridas de `scripts/demo.sh` de "Sprint 8 — Script de demo" y "Sprint 8 — README completo"; `dirty-10k` en "Sprint 7 — Performance" y en `SampleInvariantTest`, que también pasa `raw-natural-2k`; `drift-legacy-headers` termina `REJECTED` (limitación medida en "Sprint 6 — Cierre"). <!-- owner, 2026-12-06 -->
+- [x] Con el servicio de IA apagado, un lote con registros sucios termina `COMPLETED` y los inválidos quedan en cuarentena con `AI_UNAVAILABLE` (verificado por test). Tests: `IngestionJobTest.ac_12_1_dirtySampleLoadsTheValidRowsAndQuarantinesTheRestAsAiUnavailable`, `AiHangTest.ac_12_5_aHangingAiServiceQuarantinesEveryInvalidRecordWithinTheBoundOfNfr07`. <!-- owner, 2026-12-06 -->
 
 ### 3.2 Calidad de datos y de IA
 
@@ -50,13 +50,13 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 
 ### 3.3 No funcional
 
-- [ ] Clon limpio → `cp .env.example .env && docker compose up --build` → los 3 servicios `healthy` sin pasos adicionales (probado en una máquina/directorio distinto del de desarrollo).
+- [x] Clon limpio → `cp .env.example .env && docker compose up --build` → los 3 servicios `healthy` sin pasos adicionales (probado en una máquina/directorio distinto del de desarrollo). Evidencia: "Sprint 8 — README completo": `git clone` en un directorio distinto, `cp .env.example .env`, `docker compose up --build` y los 3 servicios `healthy`, con dos diferencias frente al literal puestas solo para convivir con el stack del owner, no porque el sistema las necesite: `-p pipemend-readme` con puertos alternos por variables del shell, y `-d --wait`. El job `compose-images` de la CI construye las imágenes desde un checkout limpio. <!-- owner, 2026-12-06 -->
 - [x] Objetivos de NFR-10 medidos; resultados reales en el README (aunque no se alcancen todos, se documentan). Medición: `CHANGELOG.md`, "Sprint 7 — Performance" (2026-12-04); los 7 escenarios se cumplen, con 150 s para 1000 filas con LLM real. <!-- owner, 2026-12-04 -->
 - [x] Logs JSON con `batchId` y `requestId` correlacionables entre ambos servicios. Test: `JobMdcTest.nfr_08_theJobThreadLogsItsBatchAndEachAiCallItsOwnRequestId` (el `requestId` de una llamada fallida en el log del pipeline es el de `X-Request-Id` y `ai_call_log`). Smoke con mock (`CHANGELOG.md`, "Sprint 7 — Cierre"): cada `request_id` de `ai_call_log` muestreado sale en la línea `http_request` de `ai-service` con el `batchId` del lote, que llevan también las líneas del job en el pipeline. Con mock la llamada no registra WARN ni ERROR, así que el pipeline no escribe el `requestId` en ese caso. <!-- owner, 2026-12-04 -->
-- [ ] `/actuator/health`, `/health`, `/v1/info` operativos.
+- [x] `/actuator/health`, `/health`, `/v1/info` operativos. Evidencia: los tres dieron `200` en el stack del clon de "Sprint 8 — README completo"; tests `OpenApiDocumentationTest.d282_theActuatorHealthOfPartBIsDocumentedLikeTheRest`, `ai-service/tests/test_system.py` y `AiServiceHealthIndicatorTest`. <!-- owner, 2026-12-06 -->
 - [x] Cobertura ≥ 70 % global por servicio; ≥ 90 % en validación, política y verificadores. Exigida en la CI (NFR-16, que suma el transformador): `jacocoTestCoverageVerification` en `pipeline-service` (global 98,2 %; `validation`, `policy`, `verifiers` y `transform` ≥ 97,4 %) y `pytest --cov-fail-under=70` más `rules.py` ≥ 90 % en `ai-service` (99,6 % y 100 %). <!-- owner, 2026-12-05 -->
 - [x] Sin secretos en el historial de git (revisado con `gitleaks` o equivalente). `gitleaks` v8.30.1 en modo git con `--redact`: 0 hallazgos en local (C0 y C3, 168 commits sin merge) y job `secrets` de la CI sobre todo el historial (`fetch-depth: 0`). <!-- owner, 2026-12-05 -->
-- [ ] CI verde en la rama principal.
+- [x] CI verde en la rama principal. Ejecución de CI `47595775739` en `main` sobre `e9bc35b` (merge de #98), `success`: https://github.com/ImJonathan365/pipemend/actions/runs/47595775739. <!-- owner, 2026-12-06 -->
 
 ### 3.4 Documentación y presentación
 
@@ -70,6 +70,8 @@ Tres niveles: por historia/PR, por sprint y por proyecto completo. Un ítem no m
 ### 3.5 Prueba de aceptación final (guion)
 
 Se ejecuta completa antes de etiquetar `v1.0`:
+
+> *Nota (owner, 2026-12-06):* "Recorto la ejecución del guion de aceptación de docs/08 §3.5 antes de v1.0: el cierre se apoya en la evidencia ya existente (tests, CI y las corridas en stacks aparte de C4 y C5), sin corridas nuevas." Evidencia por paso en `CHANGELOG.md`, "Sprint 8 — Cierre"; los pasos 8 y 8 bis quedan pendientes. <!-- owner, 2026-12-06 -->
 
 > Las muestras son idempotentes por checksum (AC-03.4): este guion supone una base vacía. Para repetirlo, `docker compose down -v` primero. <!-- rev: R-35 -->
 
