@@ -3677,3 +3677,71 @@ Registro semanal (ver `07-plan-de-sprints.md` §6). Formato: hecho / recortado /
 - Tests existentes que cambian: ninguno.
 - Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
   `docs/CHANGELOG.md`.
+
+## Sprint 8 — Cierre (2026-12-06)
+- Hecho (`07` §6): las ramas del plan ajustado del Sprint 8 y las que salieron de sus revisiones, todas en `main` con
+  #98 y la CI en verde.
+  - #85 revisión de los Must (C0); #86 invariante de `clean-1k` (C1); #87 pureza del validador (C1b); #88 chunk y
+    escritura por lotes (C1c); #89 Swagger UI de `ai-service` (C1d); #90 cobertura en la CI (C2); #91 imágenes y
+    `gitleaks` en la CI (C3); #92 `scripts/demo.sh` (C4); #93 README completo (C5); #94 Swagger de actuator; #95
+    coherencia de `/docs` (C6); #96 health de `ai-service` con cuerpo vacío; #97 conjunto de muestras; #98 `dev` →
+    `main`.
+  - CI en `main`: ejecución `47595775739` sobre `e9bc35b`, `success` (D434).
+- Recorrido de la DoD de `08` (D430, D431):
+  - §1 (por PR) y §2 (por sprint) son plantillas que se aplican a cada PR y a cada cierre; quedan sin marcar. Para el
+    Sprint 8, §2 se cumple así: entregables en `main` con la CI en verde; demo con `scripts/demo.sh` en las corridas de
+    C4 y C5; tag `v1.0`, que crea el owner; esta entrada; ningún test deshabilitado.
+  - §3: marcadas 35, 37, 38, 53, 56 y 59, cada una con su evidencia citada en `08`. La 53 con el clon limpio de C5 y sus
+    diferencias frente al literal escritas (`-p pipemend-readme` con puertos alternos y `-d --wait`, solo para convivir
+    con el stack del owner) (D432). Todas las casillas de §3 quedan marcadas.
+- Guion de aceptación de `08` §3.5: ejecución recortada por el owner (nota fechada en §3.5) (D433). Evidencia por paso:
+
+  | Paso | Evidencia previa | Estado |
+  |---|---|---|
+  | 1–2. Clon, `up`, `healthy`, ambos Swagger | "Sprint 8 — README completo" (clon en otro directorio, 5 URL con `200`) | Con evidencia, con las diferencias de la casilla 53 |
+  | 3. `clean-1k` → 1000 `DIRECT` | Corridas de `demo.sh` en C4 y C5 | Con evidencia |
+  | 4. `dirty-1k` con los conteos de `labels.csv` | C4 y C5 (950, 30 y 20); `Ac203MockEvaluationTest` en la CI | Con evidencia, por el endpoint de muestras, que B.6 define igual que la subida |
+  | 5. Reenvío → `409` | Segunda corrida de C4 (`409` reutilizando los lotes); `IngestionEndpointTest.ac_04_2_…` | Con evidencia |
+  | 6. Una corrección y una cuarentena con explicación | C4 y C5 (3 correcciones y 2 cuarentenas con `summary`) | Con evidencia |
+  | 7. Drift con mapeo de IA | FR-05 recortado; el `REJECTED` con `SCHEMA_DRIFT_UNRESOLVED`, medido en "Sprint 6 — Cierre" | No aplica |
+  | 8. IA apagada con `dirty-10k` | Solo tests (`ac_12_1` con `dirty-1k`, `ac_12_5`) | Sin evidencia en stack: pendiente |
+  | 8 bis. Explicación y `policyDecision` de un `DATE_AMBIGUOUS` | `Ac203` comprueba que las filas 381 y 795 acaban en cuarentena, no su explicación | Sin evidencia: pendiente |
+  | 9. Métricas coherentes (invariante) | C4 y C5; "Sprint 7 — Performance" (E5); `MetricsSummaryEndpointTest.ac_15_3_…` | Con evidencia |
+  | 10. `evaluate.py` genera el reporte | B3 (mock) y B4 (Haiku), con los reportes publicados | Con evidencia previa (B3 y B4), fuera del clon limpio |
+  | 11. `down -v` | Todas las corridas en stacks aparte terminaron con `down -v` | Con evidencia |
+
+- Recortado:
+  - El GIF, por el punto de control del inicio del Sprint 8 (D350).
+  - La ejecución del guion de §3.5. Decisión del owner (2026-12-06): "Recorto la ejecución del guion de aceptación de
+    docs/08 §3.5 antes de v1.0: el cierre se apoya en la evidencia ya existente (tests, CI y las corridas en stacks
+    aparte de C4 y C5), sin corridas nuevas."
+- Pendiente después de `v1.0`:
+  - Los pasos 8 y 8 bis del guion.
+  - NFR-13 (variabilidad entre corridas) y NFR-18 (portabilidad más allá de Linux amd64), sin verificar.
+  - Un prompt `triage_v2` (🔴) para los `NULLIFY_TOKEN` que el LLM real envía a cuarentena.
+  - Servir en local los recursos de Swagger UI de `ai-service`.
+  - `git describe` sale `v0.1-N` en `dev` porque los tags están en commits de `main`.
+  - El roadmap del README.
+- Horas reales (mismo método que los cierres anteriores: días con actividad en git × 2,5 h): 1 día (5 de diciembre), ≈
+  2,5 h. Se queda muy corto: ese día hubo 13 ramas. Acumulado S1-S8: ≈ 107,5 h (D435).
+- README: Status pasa a `v1.0` (D436). El tag anotado `v1.0` lo crea el owner sobre `main` tras el merge de esta rama.
+- Aprobación del owner (2026-12-06): "Apruebo la rama C7 docs/sprint-8-close: el recorrido de la DoD de docs/08 con las
+  casillas 35, 37, 38, 53, 56 y 59 marcadas solo con evidencia existente citada (la 53 con el clon limpio de C5 y sus
+  diferencias escritas; la 59 con la ejecución 47595775739 en success), §1 y §2 como plantillas; la nota fechada en 08
+  §3.5 con mi frase del recorte del guion y la tabla de evidencia por paso en el CHANGELOG, con los pasos 8 y 8 bis como
+  pendientes; la entrada "Sprint 8 — Cierre" en docs/CHANGELOG.md con hecho, recortado, pendiente, horas y decisiones;
+  el Status del README a v1.0; y el texto y los comandos del tag v1.0 para que yo lo cree sobre main tras el merge; sin
+  corridas de stack ni de LLM; con las decisiones D430 a D436." Precisión del owner: el paso 10, "con evidencia previa
+  (B3 y B4), fuera del clon limpio".
+- Decisiones:
+  - D430: §1 y §2 de `08` como plantillas sin marcar. | Reversible: sí | Aprobado por: owner.
+  - D431: cada casilla de §3, solo con evidencia existente citada. | Reversible: sí | Aprobado por: owner.
+  - D432: casilla 53 con el clon limpio de C5 y sus diferencias escritas. | Reversible: sí | Aprobado por: owner.
+  - D433: recorte del guion como nota fechada en §3.5 y tabla de evidencia por paso; 8 y 8 bis pendientes. |
+    Reversible: sí | Aprobado por: owner.
+  - D434: casilla 59 con la ejecución `47595775739`. | Reversible: sí | Aprobado por: owner.
+  - D435: horas por fecha de commit, con la nota de que se quedan cortas. | Reversible: sí | Aprobado por: owner.
+  - D436: Status del README a `v1.0`; tag anotado por el owner. | Reversible: sí | Aprobado por: owner.
+- Tests existentes que cambian: ninguno. Sin cambios de código.
+- Archivos protegidos modificados (con aprobación explícita del owner): 🟠 `docs/08-definition-of-done.md`, 🟠
+  `docs/CHANGELOG.md`. `README.md` (Status), nombrado en la frase.

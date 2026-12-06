@@ -223,7 +223,8 @@ Contributors — human or AI agent — should read [AGENTS.md](AGENTS.md) and
 
 ## Status
 
-**Sprint 8 of 8 in progress** ([plan](docs/07-plan-de-sprints.md)): `v1.0` is declared after the final acceptance run.
+**v1.0**: all Must requirements implemented and covered by tests, CI green on `main`, and the Definition of Done
+walked on existing evidence (see the Sprint 8 close in [docs/CHANGELOG.md](docs/CHANGELOG.md)).
 
 ## Dataset and license
 
